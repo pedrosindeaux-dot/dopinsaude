@@ -83,17 +83,6 @@ body {
   box-shadow: 0 2px 6px rgba(6, 40, 61, 0.18);
 }
 
-.brand-do-dark {
-  color: var(--petrol-800);
-}
-
-.brand-saude-dark {
-  font-weight: 600;
-  color: #475569;
-  margin-left: 6px;
-  font-size: 1.12rem;
-}
-
 .login-subtitle {
   color: #94a3b8;
   font-size: 0.72rem;
@@ -476,36 +465,6 @@ body {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-}
-
-.brand-do {
-  color: var(--white);
-}
-
-.brand-o-wrap {
-  position: relative;
-  display: inline-block;
-}
-
-.brand-circumflex {
-  position: absolute;
-  top: -4px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 12px;
-  height: 7px;
-  color: var(--cyan-400);
-}
-
-.brand-pin {
-  color: var(--turquoise-500);
-}
-
-.brand-saude {
-  font-weight: 600;
-  color: #cbd5e1;
-  margin-left: 6px;
-  font-size: 1.12rem;
 }
 
 .clinic-badge {
@@ -2506,10 +2465,6 @@ td {
     font-size: 1.08rem;
   }
 
-  .brand-saude {
-    font-size: 0.98rem;
-  }
-
   .date-picker-box label {
     font-size: 0;
     gap: 0;
@@ -3303,3 +3258,73 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
 .btn-whatsapp { background: #25d366; color: #fff; border: 1px solid #1ebe5b; }
 .btn-whatsapp:hover { background: #1ebe5b; }
 .btn-whatsapp.sem-telefone { background: #e2e8f0; color: #64748b; border-color: #cbd5e1; }
+
+/* =====================================================================
+   LOGO DôPin Saúde — "dôpin" com o acento em turquesa e "saúde" abaixo
+   ===================================================================== */
+.dopin-logo {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  font-size: 30px;
+  line-height: 1;
+  color: var(--petrol-800);
+  text-decoration: none;
+}
+
+.dopin-logo,
+.dopin-logo * {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.dopin-logo__nome {
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+
+.dopin-logo__o {
+  position: relative;
+  display: inline-block;
+}
+
+/* Ajuste fino da altura do acento: mude 0.1em (menor = sobe, maior = desce) */
+.dopin-logo__acento {
+  position: absolute;
+  top: var(--dopin-acento-topo, 0.1em);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0.36em;
+  height: 0.2em;
+  max-width: none;
+  stroke: var(--turquoise-500);
+}
+
+.dopin-logo__sub {
+  font-size: max(0.21em, 10px);
+  font-weight: 500;
+  line-height: 1;
+  color: #0f766e;
+  letter-spacing: 0.32em;
+  margin-right: -0.32em;
+}
+
+/* Fundo escuro (cabeçalho do sistema) */
+.dopin-logo--escuro { color: var(--white); }
+.dopin-logo--escuro .dopin-logo__acento { stroke: var(--cyan-400); }
+.dopin-logo--escuro .dopin-logo__sub { color: #5eead4; }
+
+.dopin-logo--grande { font-size: 64px; }
+
+/* Ícone do "ô" no quadradinho do cabeçalho */
+#headerLogoBadge svg { max-width: none; }
+
+@media (max-width: 768px) {
+  .dopin-logo--topo { font-size: 26px; }
+}
+
+@media (max-width: 400px) {
+  .dopin-logo--topo { font-size: 24px; }
+}
+

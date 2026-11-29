@@ -108,6 +108,7 @@
                 <span>Entrar no Sistema</span>
                 <i data-lucide="arrow-right"></i>
               </button>
+              <button type="button" id="btnEsqueciSenha" class="link-esqueci">Esqueci minha senha</button>
 
 
             </form>
@@ -208,6 +209,9 @@
       </button>
       <button class="tab-btn hidden" data-tab="master-reset" id="navTabMasterReset">
         <i data-lucide="key-round"></i> Reset de Senha
+      </button>
+      <button class="tab-btn hidden" data-tab="master-conta" id="navTabMasterConta">
+        <i data-lucide="user-cog"></i> Minha Conta
       </button>
     </nav>
 
@@ -1722,6 +1726,59 @@
         </div>
       </section>
 
+      <!-- ==================== ABA MASTER 4: MINHA CONTA (SENHA + E-MAIL DE RECUPERAÇÃO) ==================== -->
+      <section id="tab-master-conta" class="tab-content">
+        <div id="mcAvisoEmail" class="alerta-salarios hidden" role="status"></div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2><i data-lucide="lock"></i> Alterar senha master</h2>
+            </div>
+            <p class="hint" id="mcStatusSenha" style="margin-bottom:12px;"></p>
+            <form id="formMasterSenha" class="grid-form" autocomplete="off">
+              <div class="form-group form-span-full">
+                <label for="mcSenhaAtual">Senha atual *</label>
+                <input type="password" id="mcSenhaAtual" autocomplete="current-password" required />
+              </div>
+              <div class="form-group">
+                <label for="mcNovaSenha">Nova senha (mín. 8 caracteres) *</label>
+                <input type="password" id="mcNovaSenha" minlength="8" autocomplete="new-password" required />
+              </div>
+              <div class="form-group">
+                <label for="mcConfirmaSenha">Confirmar nova senha *</label>
+                <input type="password" id="mcConfirmaSenha" minlength="8" autocomplete="new-password" required />
+              </div>
+              <p id="mcSenhaMsg" class="hint form-span-full hidden" role="status"></p>
+              <div class="form-actions">
+                <button type="submit" id="btnMcSalvarSenha" class="btn btn-primary"><i data-lucide="shield-check"></i> Alterar senha</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2><i data-lucide="mail"></i> E-mail de recuperação</h2>
+            </div>
+            <p class="hint" style="margin-bottom:12px;">Se você esquecer a senha, o link de redefinição chega neste e-mail. Ele precisa estar verificado na Cloudflare (Email Routing › Destination Addresses).</p>
+            <form id="formMasterEmail" class="grid-form" autocomplete="off">
+              <div class="form-group form-span-full">
+                <label for="mcEmail">E-mail *</label>
+                <input type="email" id="mcEmail" placeholder="seuemail@exemplo.com" required />
+              </div>
+              <div class="form-group form-span-full">
+                <label for="mcEmailSenha">Senha atual (confirmação) *</label>
+                <input type="password" id="mcEmailSenha" autocomplete="current-password" required />
+              </div>
+              <p id="mcEmailMsg" class="hint form-span-full hidden" role="status"></p>
+              <div class="form-actions">
+                <button type="button" id="btnMcTesteEmail" class="btn btn-outline"><i data-lucide="send"></i> Enviar e-mail de teste</button>
+                <button type="submit" id="btnMcSalvarEmail" class="btn btn-primary"><i data-lucide="save"></i> Salvar e-mail</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -1737,6 +1794,43 @@
         <p id="obrigSenhaErro" class="error-text hidden"></p>
         <div class="modal-actions">
           <button type="submit" id="btnSalvarTrocaObrig" class="btn btn-primary">Salvar Nova Senha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Esqueci minha senha (acesso Master) -->
+  <div id="modalEsqueciSenha" class="modal-backdrop hidden no-print">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="esqTitulo">
+      <h3 id="esqTitulo"><i data-lucide="mail"></i> Esqueci minha senha</h3>
+      <p class="hint">Acesso master: informe o usuário e enviaremos um link de redefinição para o e-mail de recuperação cadastrado.</p>
+      <p class="hint"><strong>Usuários de clínicas</strong> (Administração, Recepção ou Profissional): peçam a nova senha ao administrador da clínica.</p>
+      <form id="formEsqueciSenha" style="display:flex; flex-direction:column; gap:10px;">
+        <label for="esqUsuario" class="sr-only">Usuário master</label>
+        <input type="text" id="esqUsuario" placeholder="Usuário master" autocomplete="username" required />
+        <p id="esqMsg" class="hint hidden" role="status"></p>
+        <div class="modal-actions">
+          <button type="button" id="btnEsqFechar" class="btn btn-outline">Fechar</button>
+          <button type="submit" id="btnEsqEnviar" class="btn btn-primary">Enviar link</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: criar nova senha master (aberto pelo link do e-mail) -->
+  <div id="modalRedefinirMaster" class="modal-backdrop hidden no-print">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="redefTitulo">
+      <h3 id="redefTitulo"><i data-lucide="key-round"></i> Criar nova senha master</h3>
+      <p class="hint">O link vale por 30 minutos e só pode ser usado uma vez.</p>
+      <form id="formRedefinirMaster" style="display:flex; flex-direction:column; gap:10px;">
+        <label for="redefNova" class="sr-only">Nova senha</label>
+        <input type="password" id="redefNova" placeholder="Nova senha (mín. 8 caracteres)" minlength="8" autocomplete="new-password" required />
+        <label for="redefConfirma" class="sr-only">Confirmar nova senha</label>
+        <input type="password" id="redefConfirma" placeholder="Confirme a nova senha" minlength="8" autocomplete="new-password" required />
+        <p id="redefMsg" class="error-text hidden" role="alert"></p>
+        <div class="modal-actions">
+          <button type="button" id="btnRedefCancelar" class="btn btn-outline">Cancelar</button>
+          <button type="submit" id="btnRedefSalvar" class="btn btn-primary">Salvar nova senha</button>
         </div>
       </form>
     </div>
@@ -1885,6 +1979,7 @@
   <script src="prontuario.js"></script>
   <script src="agenda.js"></script>
   <script src="financeiro.js"></script>
+  <script src="master-conta.js"></script>
   <script src="script.js"></script>
   <script src="responsive.js"></script>
 </body>

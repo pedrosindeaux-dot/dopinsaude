@@ -3312,13 +3312,14 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
 
 /* Fundo escuro (cabeçalho do sistema) */
 .dopin-logo--escuro { color: var(--white); }
-.dopin-logo--escuro .dopin-logo__acento { stroke: var(--cyan-400); }
-.dopin-logo--escuro .dopin-logo__sub { color: #5eead4; }
+.dopin-logo--escuro .dopin-logo__acento { stroke: #5FD6C9; }
+.dopin-logo--escuro .dopin-logo__sub { color: #5FD6C9; }
 
 .dopin-logo--grande { font-size: 64px; }
 
 /* Ícone do "ô" no quadradinho do cabeçalho */
 #headerLogoBadge svg { max-width: none; }
+#headerLogoBadge { background: #0F2747; border-color: rgba(95, 214, 201, 0.35); }
 
 @media (max-width: 768px) {
   .dopin-logo--topo { font-size: 26px; }

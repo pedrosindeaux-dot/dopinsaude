@@ -3569,3 +3569,19 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
   #headerLogoBadge.com-logo-clinica { height: 42px; max-width: 140px; padding: 3px 6px; }
   #headerLogoBadge.com-logo-clinica img { height: 36px; max-width: 128px; }
 }
+
+/* Login: link "Esqueci minha senha" */
+.link-esqueci {
+  display: block;
+  margin: 12px auto 0;
+  background: none;
+  border: none;
+  color: var(--turquoise-600);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 6px;
+}
+.link-esqueci:hover { color: var(--petrol-800); }

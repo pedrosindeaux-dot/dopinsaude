@@ -49,6 +49,12 @@ const DopinAPI = {
     return this.request(`/master/clinicas/${encodeURIComponent(clinicaId)}/assinatura`, { method: 'PUT', body: payload });
   },
   masterResetarSenha(payload) { return this.request('/master/reset-senha', { method: 'POST', body: payload }); },
+  masterBuscarConta() { return this.request('/master/conta'); },
+  masterAlterarSenha(payload) { return this.request('/master/conta/senha', { method: 'PUT', body: payload }); },
+  masterSalvarEmail(payload) { return this.request('/master/conta/email', { method: 'PUT', body: payload }); },
+  masterEmailTeste() { return this.request('/master/conta/email-teste', { method: 'POST', body: {} }); },
+  masterEsqueciSenha(usuario) { return this.request('/auth/master/esqueci-senha', { method: 'POST', body: { usuario } }); },
+  masterRedefinirSenha(payload) { return this.request('/auth/master/redefinir-senha', { method: 'POST', body: payload }); },
 
   // Auth & Senha
   registrarClinica(payload) { return this.request('/auth/registrar-clinica', { method: 'POST', body: payload }); },

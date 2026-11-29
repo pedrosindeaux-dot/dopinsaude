@@ -281,6 +281,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (window.MedicamentosModule) window.MedicamentosModule.init();
   if (window.FinanceiroModule) window.FinanceiroModule.init();
   configurarPainelMaster();
+  if (window.MasterContaModule) window.MasterContaModule.init();
   configurarTrocaSenhaObrigatoria();
   verificarSessaoSalva();
 });
@@ -632,6 +633,7 @@ async function iniciarSessao(dados, salvarNoStorage = false) {
   const tabMasterCriar = document.getElementById('navTabMasterCriar');
   const tabMasterAssin = document.getElementById('navTabMasterAssinaturas');
   const tabMasterReset = document.getElementById('navTabMasterReset');
+  const tabMasterConta = document.getElementById('navTabMasterConta');
 
   const cardFormMapa = document.getElementById('cardFormMapa');
   const thAcoesMapa = document.getElementById('thAcoesMapa');
@@ -641,7 +643,7 @@ async function iniciarSessao(dados, salvarNoStorage = false) {
   if (dados.perfil === 'SuperAdmin') {
     [tabMapa, tabAgenda, tabPacientes, tabMedicamentos, tabSaidas, tabCaixa, tabPagamentos, tabAprovacoes, tabGeral, tabConfig]
       .forEach((t) => t?.classList.add('hidden'));
-    [tabMasterCriar, tabMasterAssin, tabMasterReset].forEach((t) => t?.classList.remove('hidden'));
+    [tabMasterCriar, tabMasterAssin, tabMasterReset, tabMasterConta].forEach((t) => t?.classList.remove('hidden'));
 
     document.getElementById('headerClinicaNome')?.classList.add('hidden');
     document.getElementById('loginScreen').classList.add('hidden');
@@ -651,7 +653,7 @@ async function iniciarSessao(dados, salvarNoStorage = false) {
     return;
   }
 
-  [tabMasterCriar, tabMasterAssin, tabMasterReset].forEach((t) => t?.classList.add('hidden'));
+  [tabMasterCriar, tabMasterAssin, tabMasterReset, tabMasterConta].forEach((t) => t?.classList.add('hidden'));
   tabPacientes?.classList.remove('hidden');
   tabAgenda?.classList.remove('hidden'); // todos os perfis da clínica (Profissional vê só a própria agenda)
 
@@ -773,6 +775,7 @@ function ativarAba(tabName) {
   document.querySelectorAll('.tab-content').forEach((s) => s.classList.toggle('active', s.id === `tab-${tabName}`));
   renderizarTudo();
   if (tabName === 'agenda' && window.AgendaModule) window.AgendaModule.aoAtivar();
+  if (tabName === 'master-conta' && window.MasterContaModule) window.MasterContaModule.carregar();
 }
 
 function configurarModalSenha() {

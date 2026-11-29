@@ -27,6 +27,10 @@ window.db = {
   atendimentos: [],
   saidas: [],
   pagamentosDentistas: {},
+  pagamentosDentistasForma: {}, // "AAAA-MM-DD_<dentistaId>" -> Dinheiro | Pix | Transferência
+  caixaMovimentos: [],          // abertura / suprimento / sangria da gaveta
+  funcionarios: [],             // CLT (somente Administração)
+  pagamentosFuncionarios: [],
   pacientes: [],
   aprovacoes: { atendimentos: [], saidas: [], pacientes: [], edicoes: [] },
   edicoesPendentes: new Set(), // ids de lançamentos com edição aguardando a Administração
@@ -130,9 +134,12 @@ async function carregarDadosDaNuvem() {
     ];
     if (window.sessaoAtual?.perfil === 'Administração') {
       promessas.push(DopinAPI.listarAprovacoes().catch(() => ({ atendimentos: [], saidas: [], pacientes: [] })));
+      promessas.push(DopinAPI.listarFuncionarios().catch(() => ({ funcionarios: [], pagamentos: [] })));
     }
 
-    const [res, resPac, resAprov] = await Promise.all(promessas);
+    const [res, resPac, resAprov, resFunc] = await Promise.all(promessas);
+    window.db.funcionarios = resFunc?.funcionarios || [];
+    window.db.pagamentosFuncionarios = resFunc?.pagamentos || [];
     window.db.dataServidor = res.data_servidor || window.hojeISO();
     window.db.pacientes = resPac.pacientes || [];
     if (resAprov) {
@@ -207,13 +214,24 @@ async function carregarDadosDaNuvem() {
       dentistaId: s.dentista_id || null,
       origem: s.origem,
       valor: Number(s.valor || 0),
-      obs: s.obs || ''
+      obs: s.obs || '',
+      vinculoTipo: s.vinculo_tipo || null // lançada automaticamente (pagamento_dentista | salario)
     }));
 
     window.db.pagamentosDentistas = {};
+    window.db.pagamentosDentistasForma = {};
     (res.pagamentos || []).forEach((p) => {
       window.db.pagamentosDentistas[`${p.data}_${p.dentista_id}`] = Number(p.valor_pago || 0);
+      if (p.forma_pagamento) window.db.pagamentosDentistasForma[`${p.data}_${p.dentista_id}`] = p.forma_pagamento;
     });
+
+    window.db.caixaMovimentos = (res.caixaMovimentos || []).map((m) => ({
+      id: m.id,
+      data: m.data,
+      tipo: m.tipo,
+      valor: Number(m.valor || 0),
+      descricao: m.descricao || ''
+    }));
 
     if (c.logo_r2_key) await carregarLogoClinica();
     if (window.MedicamentosModule) await window.MedicamentosModule.carregar();
@@ -260,6 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
   configurarConexao();
   if (window.ProntuarioModule) window.ProntuarioModule.init();
   if (window.MedicamentosModule) window.MedicamentosModule.init();
+  if (window.FinanceiroModule) window.FinanceiroModule.init();
   configurarPainelMaster();
   configurarTrocaSenhaObrigatoria();
   verificarSessaoSalva();
@@ -678,6 +697,8 @@ async function iniciarSessao(dados, salvarNoStorage = false) {
     hintMapaProf.classList.add('hidden');
     abasDesbloqueadas = { geral: true, config: true };
   }
+
+  if (window.FinanceiroModule) window.FinanceiroModule.aplicarPerfil(dados.perfil);
 
   document.getElementById('loginScreen').classList.add('hidden');
   document.getElementById('appShell').classList.remove('hidden');
@@ -1197,6 +1218,7 @@ function renderizarTudo() {
   renderizarAprovacoes();
   if (abasDesbloqueadas.geral) renderizarGeral();
   if (abasDesbloqueadas.config) renderizarConfig();
+  if (window.FinanceiroModule) window.FinanceiroModule.renderizarAlertasSalarios();
 }
 
 function nomeDentista(dentistaId) {
@@ -1467,7 +1489,9 @@ function renderizarSaidas() {
         <td>${window.escapeHTML(saida.origem)}</td>
         <td class="text-danger"><strong>${window.fmtBRL(saida.valor)}</strong></td>
         <td>${window.escapeHTML(saida.obs || '-')}</td>
-        <td><button type="button" class="btn-danger-sm" onclick="excluirSaida('${window.escapeHTML(saida.id)}')">Excluir</button></td>
+        <td>${saida.vinculoTipo
+          ? `<span class="status-tag andamento" title="${saida.vinculoTipo === 'salario' ? 'Para desfazer, use Estornar em Configurações › Funcionários CLT' : 'Para desfazer, zere o pagamento na aba Pagamento Dentista'}">Automático</span>`
+          : `<button type="button" class="btn-danger-sm" onclick="excluirSaida('${window.escapeHTML(saida.id)}')">Excluir</button>`}</td>
       </tr>`;
     })
     .join('');
@@ -1635,7 +1659,11 @@ function renderizarDiarioCaixa() {
 
   document.getElementById('cxBruto').textContent = window.fmtBRL(totalBruto);
   document.getElementById('cxLiquido').textContent = window.fmtBRL(totalLiquido);
-  document.getElementById('cxGaveta').textContent = window.fmtBRL(entradasDinheiro - saidasGaveta);
+  if (window.FinanceiroModule) {
+    window.FinanceiroModule.renderizarGaveta(dataSelecionada);
+  } else {
+    document.getElementById('cxGaveta').textContent = window.fmtBRL(entradasDinheiro - saidasGaveta);
+  }
   document.getElementById('cxSaidas').textContent = window.fmtBRL(saidasReais);
 
   document.getElementById('cxModalidadesBody').innerHTML =
@@ -1688,6 +1716,7 @@ function montarMovimentoDentistas() {
   });
 
   window.db.saidas.forEach((s) => {
+    if (s.vinculoTipo) return; // repasse/salário lançado automaticamente não é desconto na produção
     const d = dia(s.dentistaId, s.data);
     if (d) d.desc += Number(s.valor) || 0;
   });
@@ -1729,10 +1758,15 @@ function calcularSaldoDentista(mov, dentId, dataRef) {
   };
 }
 
+// Cards por profissional: clicar abre os detalhes do dia e (Administração) o registro do pagamento,
+// que é lançado automaticamente em Saídas com a forma de pagamento escolhida.
+const FORMAS_PAGAMENTO_REPASSE = ['Dinheiro', 'Pix', 'Transferência'];
+const cardsDentistaAbertos = new Set();
+
 function renderizarPagamentosDentistas() {
   const dataSelecionada = getDataAtiva();
-  const corpoTabela = document.querySelector('#tabelaPagamentos tbody');
-  if (!corpoTabela) return;
+  const container = document.getElementById('pagamentosCards');
+  if (!container) return;
 
   const isProfissional = window.sessaoAtual?.perfil === 'Profissional';
   document.getElementById('tituloPagamentosDentista').textContent = isProfissional
@@ -1743,46 +1777,140 @@ function renderizarPagamentosDentistas() {
     ? window.db.config.dentistas.filter((d) => d.id === window.sessaoAtual.dentistaId)
     : window.db.config.dentistas;
 
-  const mov = montarMovimentoDentistas();
+  if (dentistasExibidos.length === 0) {
+    container.innerHTML = '<p class="hint">Nenhum profissional cadastrado.</p>';
+    return;
+  }
 
-  corpoTabela.innerHTML = dentistasExibidos
+  const mov = montarMovimentoDentistas();
+  const esc = window.escapeHTML;
+  const brl = window.fmtBRL;
+
+  container.innerHTML = dentistasExibidos
     .map((dent) => {
       const r = calcularSaldoDentista(mov, dent.id, dataSelecionada);
+      const chave = `${dataSelecionada}_${dent.id}`;
+      const formaAtual = window.db.pagamentosDentistasForma[chave] || '';
+      const aberto = isProfissional || cardsDentistaAbertos.has(dent.id);
+      const idSeguro = esc(dent.id);
+      const statusClasse = r.totalReceber <= 0 ? 'neutro' : r.saldoRestante > 0 ? 'pendente' : 'quitado';
+      const statusTexto = r.totalReceber <= 0 ? 'Sem valores' : r.saldoRestante > 0 ? `Falta ${brl(r.saldoRestante)}` : 'Quitado';
 
-      const celulaPago = isProfissional
-        ? `<strong>${window.fmtBRL(r.pagoDia)}</strong>`
-        : `<input type="number" step="0.01" min="0" max="${r.totalReceber.toFixed(2)}" value="${r.pagoDia}" onchange="registrarPagamentoDentista('${window.escapeHTML(dent.id)}', this.value, ${r.totalReceber.toFixed(2)})" style="width: 110px;" />`;
+      const linha = (rotulo, valor, classe = '') =>
+        `<div class="dent-info"><span>${rotulo}</span><strong class="${classe}">${valor}</strong></div>`;
+
+      const pagoTexto = r.pagoDia > 0
+        ? `${brl(r.pagoDia)}${formaAtual ? ` <small class="hint">(${esc(formaAtual)})</small>` : ''}`
+        : brl(0);
+
+      const formPagamento = isProfissional
+        ? ''
+        : `
+        <form class="dent-pagar" onsubmit="registrarPagamentoDentista(event, '${idSeguro}', ${r.totalReceber.toFixed(2)})">
+          <div class="form-group">
+            <label for="pgValor-${idSeguro}">Valor pago no dia (R$)</label>
+            <input type="number" id="pgValor-${idSeguro}" step="0.01" min="0" max="${r.totalReceber.toFixed(2)}" inputmode="decimal" value="${r.pagoDia || ''}" placeholder="0,00" />
+          </div>
+          <div class="form-group">
+            <label for="pgForma-${idSeguro}">Forma de pagamento</label>
+            <select id="pgForma-${idSeguro}">
+              ${FORMAS_PAGAMENTO_REPASSE.map((f) => `<option value="${f}" ${f === (formaAtual || 'Pix') ? 'selected' : ''}>${f}${f === 'Dinheiro' ? ' (sai da gaveta)' : ''}</option>`).join('')}
+            </select>
+          </div>
+          <div class="dent-pagar-acoes">
+            <button type="submit" class="btn btn-primary btn-sm"><i data-lucide="check-circle-2"></i> ${r.pagoDia > 0 ? 'Atualizar pagamento' : 'Registrar pagamento'}</button>
+            ${r.pagoDia > 0 ? `<button type="button" class="btn-danger-sm" onclick="removerPagamentoDentista('${idSeguro}')">Remover pagamento</button>` : ''}
+          </div>
+          <small class="hint">O valor é lançado em Saídas (PAG. DENTISTAS). Alterar ou remover aqui atualiza a saída automaticamente.</small>
+        </form>`;
 
       return `
-      <tr>
-        <td><strong>${window.escapeHTML(dent.nome)}</strong><br><small class="hint">@${window.escapeHTML(dent.usuario)}</small></td>
-        <td>${window.fmtBRL(r.vendidoDia)}</td>
-        <td>${window.fmtBRL(r.comissaoVendaDia)}</td>
-        <td>${window.fmtBRL(r.comissaoExecDia)}</td>
-        <td><strong>${window.fmtBRL(r.producaoDia)}</strong></td>
-        <td class="text-danger">${window.fmtBRL(r.descontosDia)}</td>
-        <td class="${r.saldoAnterior > 0 ? 'text-danger' : ''}">${window.fmtBRL(r.saldoAnterior)}</td>
-        <td><strong>${window.fmtBRL(r.totalReceber)}</strong></td>
-        <td>${celulaPago}</td>
-        <td class="${r.saldoRestante > 0 ? 'text-danger' : 'text-success'}"><strong>${window.fmtBRL(r.saldoRestante)}</strong></td>
-      </tr>`;
+      <article class="dent-card ${aberto ? 'aberto' : ''}">
+        <button type="button" class="dent-card-head" aria-expanded="${aberto}" ${isProfissional ? 'disabled' : `onclick="alternarCardDentista('${idSeguro}')"`}>
+          <span class="dent-avatar" aria-hidden="true">${esc(String(dent.nome || '?').replace(/^(dra?\.?\s+)/i, '').charAt(0).toUpperCase())}</span>
+          <span class="dent-ident">
+            <strong>${esc(dent.nome)}</strong>
+            <small class="hint">@${esc(dent.usuario)}</small>
+          </span>
+          <span class="dent-resumo">
+            <small>A receber</small>
+            <strong>${brl(r.totalReceber)}</strong>
+          </span>
+          <span class="dent-status ${statusClasse}">${statusTexto}</span>
+          ${isProfissional ? '' : '<span class="dent-seta" aria-hidden="true">▾</span>'}
+        </button>
+        <div class="dent-card-corpo" ${aberto ? '' : 'hidden'}>
+          <div class="dent-info-grid">
+            ${linha('Total vendido (líq.)', brl(r.vendidoDia))}
+            ${linha('Comissão de venda', brl(r.comissaoVendaDia))}
+            ${linha('Comissão de execução', brl(r.comissaoExecDia))}
+            ${linha('Produção do dia', brl(r.producaoDia))}
+            ${linha('Saídas / descontos', brl(r.descontosDia), r.descontosDia > 0 ? 'text-danger' : '')}
+            ${linha('Saldo anterior (pendente)', brl(r.saldoAnterior), r.saldoAnterior > 0 ? 'text-danger' : '')}
+            ${linha('Total a receber', brl(r.totalReceber))}
+            ${linha('Pago no dia', pagoTexto)}
+            ${linha('Saldo restante', brl(r.saldoRestante), r.saldoRestante > 0 ? 'text-danger' : 'text-success')}
+          </div>
+          ${formPagamento}
+        </div>
+      </article>`;
     })
     .join('');
+
+  if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
-window.registrarPagamentoDentista = async function (dentistaId, valorDigitado, tetoMaximo) {
+window.alternarCardDentista = function (dentistaId) {
+  if (cardsDentistaAbertos.has(dentistaId)) cardsDentistaAbertos.delete(dentistaId);
+  else cardsDentistaAbertos.add(dentistaId);
+  renderizarPagamentosDentistas();
+};
+
+async function salvarPagamentoDentista(dentistaId, valorNumerico, forma) {
   const dataSelecionada = getDataAtiva();
-  let valorNumerico = Math.max(0, Number(valorDigitado) || 0);
+  const chave = `${dataSelecionada}_${dentistaId}`;
+  await DopinAPI.registrarPagamento({
+    data: dataSelecionada,
+    dentistaId,
+    valorPago: valorNumerico,
+    formaPagamento: valorNumerico > 0 ? forma : null
+  });
+  // Recarrega da nuvem: a saída automática criada/atualizada/removida precisa aparecer em Saídas e na gaveta
+  window.db.pagamentosDentistas[chave] = valorNumerico;
+  cardsDentistaAbertos.add(dentistaId);
+  await carregarDadosDaNuvem();
+}
+
+window.registrarPagamentoDentista = async function (evento, dentistaId, tetoMaximo) {
+  evento.preventDefault();
+  const inputValor = document.getElementById(`pgValor-${dentistaId}`);
+  const forma = document.getElementById(`pgForma-${dentistaId}`)?.value || '';
+  let valorNumerico = Math.round(Math.max(0, Number(inputValor?.value) || 0) * 100) / 100;
   if (valorNumerico > tetoMaximo) {
     alert(`O valor pago (${window.fmtBRL(valorNumerico)}) não pode exceder o total a receber (${window.fmtBRL(tetoMaximo)}).`);
-    valorNumerico = tetoMaximo;
+    return;
   }
+  if (valorNumerico > 0 && !FORMAS_PAGAMENTO_REPASSE.includes(forma)) {
+    alert('Selecione a forma de pagamento.');
+    return;
+  }
+  const botao = evento.submitter;
+  if (botao) botao.disabled = true;
   try {
-    await DopinAPI.registrarPagamento({ data: dataSelecionada, dentistaId, valorPago: valorNumerico });
-    window.db.pagamentosDentistas[`${dataSelecionada}_${dentistaId}`] = valorNumerico;
-    renderizarPagamentosDentistas();
+    await salvarPagamentoDentista(dentistaId, valorNumerico, forma);
   } catch (err) {
     alert(`Erro ao registrar pagamento: ${err.message}`);
+  } finally {
+    if (botao) botao.disabled = false;
+  }
+};
+
+window.removerPagamentoDentista = async function (dentistaId) {
+  if (!confirm('Remover o pagamento deste dia? A saída lançada automaticamente também será removida.')) return;
+  try {
+    await salvarPagamentoDentista(dentistaId, 0, null);
+  } catch (err) {
+    alert(`Erro ao remover pagamento: ${err.message}`);
   }
 };
 
@@ -2009,6 +2137,7 @@ function renderizarConfig() {
   document.getElementById('cfgClinicaEndereco').value = c.endereco || '';
   document.getElementById('cfgComissaoVenda').value = window.db.config.percentualVenda ?? 5;
   aplicarLogoNaInterface();
+  if (window.FinanceiroModule) window.FinanceiroModule.renderizarFuncionarios();
 
   document.getElementById('listaDentistas').innerHTML =
     window.db.config.dentistas

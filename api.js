@@ -77,6 +77,25 @@ const DopinAPI = {
 
   // Repasses & Configurações & Logo (R2)
   registrarPagamento(payload) { return this.request('/pagamentos', { method: 'POST', body: payload }); },
+
+  // Gaveta (abertura / suprimento / sangria) e Fechamento por período
+  criarMovimentoCaixa(payload) { return this.request('/caixa/movimentos', { method: 'POST', body: payload }); },
+  excluirMovimentoCaixa(id) { return this.request(`/caixa/movimentos/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+  buscarFechamento(inicio, fim) {
+    return this.request(`/fechamento?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}`);
+  },
+
+  // Funcionários CLT (salário lançado automaticamente em Saídas)
+  listarFuncionarios() { return this.request('/funcionarios'); },
+  criarFuncionario(payload) { return this.request('/funcionarios', { method: 'POST', body: payload }); },
+  atualizarFuncionario(id, payload) { return this.request(`/funcionarios/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }); },
+  desativarFuncionario(id) { return this.request(`/funcionarios/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+  pagarFuncionario(id, payload) {
+    return this.request(`/funcionarios/${encodeURIComponent(id)}/pagar`, { method: 'POST', body: payload });
+  },
+  estornarPagamentoFuncionario(id, competencia) {
+    return this.request(`/funcionarios/${encodeURIComponent(id)}/pagamentos/${encodeURIComponent(competencia)}`, { method: 'DELETE' });
+  },
   salvarClinica(payload) { return this.request('/config/clinica', { method: 'PUT', body: payload }); },
   uploadLogo(formData) { return this.request('/config/logo', { method: 'POST', body: formData, isFormData: true }); },
   async buscarLogoDataUrl() {

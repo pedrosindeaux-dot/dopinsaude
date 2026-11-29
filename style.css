@@ -3329,3 +3329,221 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
   .dopin-logo--topo { font-size: 24px; }
 }
 
+
+/* =====================================================================
+   DIÁRIO DE CAIXA — MODO DIA | PERÍODO, GAVETA ACUMULADA E FECHAMENTO
+   ===================================================================== */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.caixa-modo {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: #eef2f6;
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+.caixa-modo-btn {
+  border: none;
+  background: transparent;
+  padding: 8px 16px;
+  border-radius: 7px;
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.caixa-modo-btn:hover { color: var(--petrol-800); }
+.caixa-modo-btn.active { background: var(--white); color: var(--petrol-800); box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1); }
+
+.gaveta-resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.gaveta-item {
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.gaveta-item span { font-size: 0.76rem; color: var(--text-muted); font-weight: 600; }
+.gaveta-item strong { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.05rem; color: var(--petrol-800); }
+.gaveta-item.entrada strong { color: var(--turquoise-600); }
+.gaveta-item.saida strong { color: var(--danger); }
+.gaveta-item.total { background: var(--petrol-800); border-color: var(--petrol-800); }
+.gaveta-item.total span { color: #cbd5e1; }
+.gaveta-item.total strong { color: var(--white); }
+.gaveta-item.total.negativo { background: var(--danger); border-color: var(--danger); }
+.gaveta-desde { grid-column: 1 / -1; }
+.gaveta-movimentos { margin-bottom: 12px; }
+.gaveta-form { margin-bottom: 4px; }
+.gaveta-form select { flex: 1 1 220px; }
+.gaveta-tipo-hint { display: block; margin-top: 2px; }
+
+.periodo-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+.periodo-form .form-group { min-width: 160px; }
+.periodo-atalhos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.periodo-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+
+.fechamento-cabecalho { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+.fechamento-cabecalho h3 { font-family: 'Plus Jakarta Sans', sans-serif; color: var(--petrol-800); font-size: 1.15rem; }
+.fech-saidas-detalhe { margin-top: 14px; }
+
+/* Impressão do fechamento: só o relatório, com as saídas detalhadas */
+@media print {
+  body.imprimindo-fechamento .tab-content:not(#tab-caixa),
+  body.imprimindo-fechamento #caixaVisaoDia,
+  body.imprimindo-fechamento .alerta-salarios { display: none !important; }
+  body.imprimindo-fechamento #tab-caixa,
+  body.imprimindo-fechamento #caixaVisaoPeriodo { display: block !important; }
+  body.imprimindo-fechamento .card { box-shadow: none; break-inside: avoid; }
+  body.imprimindo-fechamento .kpi-card { box-shadow: none; }
+  body.imprimindo-fechamento .fech-saidas-detalhe[hidden] { display: block !important; }
+}
+
+/* =====================================================================
+   PAGAMENTO DENTISTA — CARDS POR PROFISSIONAL
+   ===================================================================== */
+.dentista-cards { display: flex; flex-direction: column; gap: 10px; }
+
+.dent-card {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--petrol-800);
+  border-radius: var(--radius);
+  background: var(--white);
+  overflow: hidden;
+}
+.dent-card.aberto { border-left-color: var(--turquoise-500); box-shadow: var(--shadow); }
+
+.dent-card-head {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto auto 18px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+}
+.dent-card-head:hover { background: var(--turquoise-50); }
+.dent-card-head:focus-visible { outline: 3px solid var(--turquoise-500); outline-offset: -3px; }
+.dent-card-head:disabled { cursor: default; grid-template-columns: 42px minmax(0, 1fr) auto auto; }
+.dent-card-head:disabled:hover { background: transparent; }
+
+.dent-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--petrol-800);
+  color: var(--white);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-weight: 800;
+}
+.dent-ident { display: flex; flex-direction: column; min-width: 0; }
+.dent-ident strong { color: var(--petrol-800); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dent-resumo { display: flex; flex-direction: column; align-items: flex-end; }
+.dent-resumo small { font-size: 0.72rem; color: var(--text-muted); font-weight: 600; }
+.dent-resumo strong { font-family: 'Plus Jakarta Sans', sans-serif; color: var(--petrol-800); font-size: 1.05rem; }
+
+.dent-status { padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; white-space: nowrap; }
+.dent-status.pendente { background: var(--warning-bg); color: var(--warning); }
+.dent-status.quitado { background: var(--success-bg); color: var(--success); }
+.dent-status.neutro { background: #f1f5f9; color: var(--text-muted); }
+.dent-seta { color: var(--text-muted); transition: transform 0.2s; }
+.dent-card.aberto .dent-seta { transform: rotate(180deg); }
+
+.dent-card-corpo { padding: 4px 16px 16px; border-top: 1px solid var(--border); }
+.dent-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.dent-info {
+  background: var(--bg-page);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dent-info span { font-size: 0.74rem; color: var(--text-muted); font-weight: 600; }
+.dent-info strong { color: var(--petrol-800); font-size: 0.98rem; }
+
+.dent-pagar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 10px 14px;
+  align-items: end;
+  background: var(--turquoise-50);
+  border: 1px solid #99f6e4;
+  border-radius: 9px;
+  padding: 12px 14px;
+}
+.dent-pagar-acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.dent-pagar > small { grid-column: 1 / -1; }
+
+/* =====================================================================
+   FUNCIONÁRIOS CLT + ALERTA DE SALÁRIOS
+   ===================================================================== */
+.alerta-salarios {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--warning-bg);
+  border: 1px solid #fcd34d;
+  border-left: 5px solid var(--warning);
+  color: #78350f;
+  border-radius: 9px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.alerta-salarios.grave { background: var(--danger-bg); border-color: #fca5a5; border-left-color: var(--danger); color: #7f1d1d; }
+.alerta-salarios-texto { flex: 1; min-width: 220px; }
+
+.func-pagar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; }
+.func-pagar input[type='month'] { padding: 5px 8px; max-width: 150px; }
+.func-pagar select { padding: 5px 8px; }
+
+@media (max-width: 768px) {
+  .caixa-modo { display: flex; width: 100%; }
+  .caixa-modo-btn { flex: 1; min-height: 40px; }
+  .periodo-form .form-group { flex: 1 1 140px; min-width: 0; }
+  .periodo-acoes { margin-left: 0; width: 100%; }
+  .periodo-acoes .btn { flex: 1; justify-content: center; }
+
+  .dent-card-head { grid-template-columns: 38px minmax(0, 1fr) 18px; grid-template-areas: 'av id seta' 'av res status'; row-gap: 6px; padding: 12px; }
+  .dent-card-head:disabled { grid-template-columns: 38px minmax(0, 1fr); grid-template-areas: 'av id' 'av res'; }
+  .dent-avatar { grid-area: av; width: 38px; height: 38px; }
+  .dent-ident { grid-area: id; }
+  .dent-resumo { grid-area: res; align-items: flex-start; }
+  .dent-status { grid-area: status; justify-self: end; }
+  .dent-seta { grid-area: seta; }
+  .dent-card-head:disabled .dent-status { display: none; }
+  .dent-card-corpo { padding: 4px 12px 12px; }
+  .dent-info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dent-pagar-acoes .btn, .dent-pagar-acoes .btn-danger-sm { flex: 1; justify-content: center; min-height: 40px; }
+
+  table.tabela-cards td .func-pagar { justify-content: flex-end; }
+}

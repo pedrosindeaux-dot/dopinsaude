@@ -198,7 +198,7 @@
         <i data-lucide="lock"></i> Geral (Anual)
       </button>
       <button class="tab-btn" data-tab="config" data-protected="true" id="navTabConfig">
-        <i data-lucide="settings"></i> Configurações
+        <i data-lucide="settings"></i> Configurações <span id="badgeSalarios" class="nav-badge-count hidden" title="Salários próximos do vencimento ou atrasados">0</span>
       </button>
       <button class="tab-btn hidden" data-tab="master-criar" id="navTabMasterCriar">
         <i data-lucide="building-2"></i> Criar Clínica + 1º Acesso
@@ -212,6 +212,9 @@
     </nav>
 
     <main class="container">
+      <!-- Alerta de salários CLT (próximos do vencimento / atrasados) — só Administração -->
+      <div id="alertaSalarios" class="alerta-salarios hidden no-print" role="status"></div>
+
       <!-- ==================== ABA 1: MAPA DIÁRIO ==================== -->
       <section id="tab-mapa" class="tab-content active">
         <div class="card" id="cardFormMapa">
@@ -1058,47 +1061,105 @@
 
       <!-- ==================== ABA 3: DIÁRIO DE CAIXA ==================== -->
       <section id="tab-caixa" class="tab-content">
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <span>Faturamento Bruto</span>
-            <strong id="cxBruto">R$ 0,00</strong>
+        <div class="caixa-modo no-print" id="caixaModoWrap" role="tablist" aria-label="Visualização do caixa">
+          <button type="button" class="caixa-modo-btn active" data-modo="dia" role="tab" aria-selected="true">Dia</button>
+          <button type="button" class="caixa-modo-btn" data-modo="periodo" role="tab" aria-selected="false" id="btnModoPeriodo">Fechamento por período</button>
+        </div>
+
+        <!-- ===== VISÃO DO DIA ===== -->
+        <div id="caixaVisaoDia">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span>Faturamento Bruto</span>
+              <strong id="cxBruto">R$ 0,00</strong>
+            </div>
+            <div class="kpi-card">
+              <span>Faturamento Líquido (Pós-Taxas)</span>
+              <strong id="cxLiquido">R$ 0,00</strong>
+            </div>
+            <div class="kpi-card highlight-green">
+              <span>Saldo em Gaveta (Dinheiro)</span>
+              <strong id="cxGaveta">R$ 0,00</strong>
+              <small id="cxGavetaDetalhe">Saldo acumulado ao fim do dia</small>
+            </div>
+            <div class="kpi-card highlight-red">
+              <span>Total de Saídas do Dia</span>
+              <strong id="cxSaidas">R$ 0,00</strong>
+            </div>
           </div>
-          <div class="kpi-card">
-            <span>Faturamento Líquido (Pós-Taxas)</span>
-            <strong id="cxLiquido">R$ 0,00</strong>
+
+          <div class="card" id="cardGaveta">
+            <div class="card-header">
+              <h2><i data-lucide="archive"></i> Gaveta (dinheiro) — saldo acumulado</h2>
+              <span class="hint">O saldo final de cada dia vira a abertura do dia seguinte.</span>
+            </div>
+            <div id="gavetaResumo" class="gaveta-resumo"></div>
+            <ul id="gavetaMovimentosLista" class="editable-list gaveta-movimentos"></ul>
+            <form id="formMovimentoGaveta" class="inline-form gaveta-form hidden">
+              <select id="gavTipo" aria-label="Tipo de movimento">
+                <option value="sangria">Sangria (retirada da gaveta)</option>
+                <option value="suprimento">Suprimento (troco colocado)</option>
+                <option value="abertura">Abertura (contagem da gaveta)</option>
+              </select>
+              <input type="number" id="gavValor" step="0.01" min="0" inputmode="decimal" placeholder="Valor (R$)" aria-label="Valor" required />
+              <input type="text" id="gavDescricao" maxlength="200" placeholder="Descrição (ex.: depósito no banco)" aria-label="Descrição" />
+              <button type="submit" class="btn btn-primary">Registrar</button>
+            </form>
+            <small id="gavTipoHint" class="hint gaveta-tipo-hint hidden"></small>
           </div>
-          <div class="kpi-card highlight-green">
-            <span>Saldo em Gaveta (Dinheiro)</span>
-            <strong id="cxGaveta">R$ 0,00</strong>
-            <small>Entradas Dinheiro - Saídas Gaveta</small>
-          </div>
-          <div class="kpi-card highlight-red">
-            <span>Total de Saídas do Dia</span>
-            <strong id="cxSaidas">R$ 0,00</strong>
+
+          <div class="two-col">
+            <div class="card">
+              <div class="card-header">
+                <h2>Resumo por Modalidade (Dia)</h2>
+              </div>
+              <table class="simple-table">
+                <thead><tr><th>Modalidade</th><th>Bruto</th><th>Líquido</th></tr></thead>
+                <tbody id="cxModalidadesBody"></tbody>
+              </table>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2>Ranking de Parcelamento no Crédito</h2>
+                <span class="hint">Acumulado geral para saber o perfil dos pacientes</span>
+              </div>
+              <table class="simple-table">
+                <thead><tr><th>Modalidade Crédito</th><th>Qtd. Vendas</th><th>Volume Total</th></tr></thead>
+                <tbody id="cxRankingCreditoBody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
 
-        <div class="two-col">
-          <div class="card">
+        <!-- ===== FECHAMENTO POR PERÍODO (Administração) ===== -->
+        <div id="caixaVisaoPeriodo" class="hidden">
+          <div class="card no-print">
             <div class="card-header">
-              <h2>Resumo por Modalidade (Dia)</h2>
+              <h2><i data-lucide="calendar-range"></i> Fechamento por período</h2>
+              <span class="hint">Somente lançamentos aprovados. Retroativos pendentes entram depois de aprovados.</span>
             </div>
-            <table class="simple-table">
-              <thead><tr><th>Modalidade</th><th>Bruto</th><th>Líquido</th></tr></thead>
-              <tbody id="cxModalidadesBody"></tbody>
-            </table>
+            <form id="formFechamento" class="periodo-form">
+              <div class="form-group">
+                <label for="fechInicio">Data inicial</label>
+                <input type="date" id="fechInicio" required />
+              </div>
+              <div class="form-group">
+                <label for="fechFim">Data final</label>
+                <input type="date" id="fechFim" required />
+              </div>
+              <div class="periodo-atalhos" role="group" aria-label="Atalhos de período">
+                <button type="button" class="filtro-chip" data-atalho="mes">Este mês</button>
+                <button type="button" class="filtro-chip" data-atalho="mes-anterior">Mês anterior</button>
+                <button type="button" class="filtro-chip" data-atalho="7dias">Últimos 7 dias</button>
+              </div>
+              <div class="periodo-acoes">
+                <button type="submit" class="btn btn-primary" id="btnGerarFechamento"><i data-lucide="search"></i> Gerar fechamento</button>
+                <button type="button" class="btn btn-outline" id="btnImprimirFechamento" disabled><i data-lucide="printer"></i> Imprimir / PDF</button>
+              </div>
+            </form>
           </div>
-
-          <div class="card">
-            <div class="card-header">
-              <h2>Ranking de Parcelamento no Crédito</h2>
-              <span class="hint">Acumulado geral para saber o perfil dos pacientes</span>
-            </div>
-            <table class="simple-table">
-              <thead><tr><th>Modalidade Crédito</th><th>Qtd. Vendas</th><th>Volume Total</th></tr></thead>
-              <tbody id="cxRankingCreditoBody"></tbody>
-            </table>
-          </div>
+          <div id="fechamentoConteudo" class="fechamento-conteudo"></div>
         </div>
       </section>
 
@@ -1107,27 +1168,9 @@
         <div class="card">
           <div class="card-header">
             <h2 id="tituloPagamentosDentista">Fechamento &amp; Repasse aos Dentistas (Dia)</h2>
-            <span class="hint" id="hintPagamentosDentista">O saldo não pago de dias anteriores é transportado automaticamente (coluna "Saldo Anterior"). Preencha o valor pago no dia; o sistema impede saldo negativo.</span>
+            <span class="hint" id="hintPagamentosDentista">Clique no profissional para ver os detalhes. O saldo não pago de dias anteriores é transportado automaticamente. Ao registrar um pagamento, ele é lançado em Saídas (categoria PAG. DENTISTAS).</span>
           </div>
-          <div class="table-responsive">
-            <table id="tabelaPagamentos">
-              <thead>
-                <tr>
-                  <th>Dentista</th>
-                  <th>Total Vendido (Líq.)</th>
-                  <th>Com. Venda</th>
-                  <th>Com. Execução</th>
-                  <th>Produção do Dia</th>
-                  <th>Saídas / Descontos</th>
-                  <th>Saldo Anterior (Pendente)</th>
-                  <th>Total a Receber</th>
-                  <th>Valor Pago (Adm)</th>
-                  <th>Saldo Restante</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
+          <div id="pagamentosCards" class="dentista-cards"></div>
         </div>
       </section>
 
@@ -1416,6 +1459,60 @@
               </button>
             </div>
           </form>
+        </div>
+
+        <!-- Funcionários CLT: salário pago entra automaticamente em Saídas -->
+        <div class="card" id="cardFuncionarios">
+          <div class="card-header">
+            <h3><i data-lucide="briefcase"></i> Funcionários CLT</h3>
+            <span class="hint">O salário de cada mês (competência) vence no 5º dia útil (segunda a sexta) do mês seguinte, ou no dia fixo informado. Ao marcar "Pago", o valor é lançado em Saídas (categoria SALÁRIOS).</span>
+          </div>
+          <form id="formFuncionario" class="grid-form">
+            <input type="hidden" id="funcEditId" value="" />
+            <div class="form-group">
+              <label for="funcNome">Nome *</label>
+              <input type="text" id="funcNome" maxlength="120" placeholder="Ex: Maria Souza" required />
+            </div>
+            <div class="form-group">
+              <label for="funcCpf">CPF</label>
+              <input type="text" id="funcCpf" inputmode="numeric" placeholder="000.000.000-00" class="input-cpf" />
+            </div>
+            <div class="form-group">
+              <label for="funcSalario">Salário (R$) *</label>
+              <input type="number" id="funcSalario" step="0.01" min="0.01" inputmode="decimal" placeholder="0,00" required />
+            </div>
+            <div class="form-group">
+              <label for="funcVencTipo">Vencimento *</label>
+              <select id="funcVencTipo">
+                <option value="util">5º dia útil do mês seguinte</option>
+                <option value="fixo">Dia fixo do mês seguinte</option>
+              </select>
+            </div>
+            <div class="form-group hidden" id="grpFuncDia">
+              <label for="funcDia">Dia do pagamento (1–31) *</label>
+              <input type="number" id="funcDia" min="1" max="31" step="1" inputmode="numeric" placeholder="Ex: 10" />
+            </div>
+            <div class="form-actions">
+              <button type="button" id="btnCancelarEditFunc" class="btn btn-outline hidden">Cancelar Edição</button>
+              <button type="submit" id="btnSalvarFunc" class="btn btn-primary"><i data-lucide="save"></i> <span>Salvar Funcionário</span></button>
+            </div>
+          </form>
+
+          <div class="table-responsive" style="margin-top:16px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Funcionário</th>
+                  <th>Salário</th>
+                  <th>Vencimento</th>
+                  <th>Competência / Status</th>
+                  <th>Pagamento</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="listaFuncionariosBody"></tbody>
+            </table>
+          </div>
         </div>
 
         <div class="two-col">
@@ -1787,6 +1884,7 @@
   <script src="documentos.js"></script>
   <script src="prontuario.js"></script>
   <script src="agenda.js"></script>
+  <script src="financeiro.js"></script>
   <script src="script.js"></script>
   <script src="responsive.js"></script>
 </body>

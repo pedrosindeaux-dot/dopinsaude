@@ -117,6 +117,7 @@ function aplicarLogoNaInterface() {
     if (placeholder) placeholder.classList.add('hidden');
     if (headerBadge) {
       headerBadge.innerHTML = `<img src="${window.clinicLogoDataUrl}" alt="Logo da clínica" />`;
+      headerBadge.classList.add('com-logo-clinica'); // mostra a logo inteira, no formato original
     }
   } else {
     if (preview) preview.classList.add('hidden');

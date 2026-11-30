@@ -29,13 +29,21 @@
   }
 
   // ---------- Barra do preço base ----------
-  function atualizarBarra(preco) {
+  function atualizarBarra(preco, precoConsultorio) {
     if ($('masterPrecoBase')) $('masterPrecoBase').textContent = Number(preco) > 0 ? `${brl(preco)}/mês` : '—';
+    if ($('masterPrecoBaseConsultorio')) {
+      $('masterPrecoBaseConsultorio').textContent = Number(precoConsultorio) > 0 ? `${brl(precoConsultorio)}/mês` : '—';
+    }
   }
 
-  // ---------- Modal: preço base ----------
-  function abrirPrecoBase() {
-    const atual = window.db?.masterPrecoBase;
+  const NOMES_MODALIDADE = { clinica: 'Clínica', consultorio: 'Consultório' };
+
+  // ---------- Modal: preço base (por modalidade) ----------
+  function abrirPrecoBase(modalidade = 'clinica') {
+    const mod = modalidade === 'consultorio' ? 'consultorio' : 'clinica';
+    const atual = mod === 'consultorio' ? window.db?.masterPrecoBaseConsultorio : window.db?.masterPrecoBase;
+    if ($('pbModalidade')) $('pbModalidade').value = mod;
+    if ($('pbModalidadeNome')) $('pbModalidadeNome').textContent = NOMES_MODALIDADE[mod];
     $('pbPreco').value = valorParaCampo(atual);
     const nao = document.querySelector('input[name="pbAplicar"][value="nao"]');
     if (nao) nao.checked = true;
@@ -50,14 +58,16 @@
     const preco = lerValor($('pbPreco').value);
     if (!(preco >= 1)) return mostrarMsg('pbMsg', 'Informe um preço válido (mínimo R$ 1,00).', true);
     const aplicarAtuais = document.querySelector('input[name="pbAplicar"]:checked')?.value === 'sim';
+    const mod = $('pbModalidade')?.value === 'consultorio' ? 'consultorio' : 'clinica';
+    const nomeMod = NOMES_MODALIDADE[mod];
     const aviso = aplicarAtuais
-      ? `Mudar o preço base para ${brl(preco)} e aplicar a TODAS as clínicas pagantes a partir da próxima cobrança?`
-      : `Mudar o preço base para ${brl(preco)} só para clínicas novas?`;
+      ? `Mudar o preço base (${nomeMod}) para ${brl(preco)} e aplicar a TODOS os cadastros pagantes de ${nomeMod} a partir da próxima cobrança?`
+      : `Mudar o preço base (${nomeMod}) para ${brl(preco)} só para novos cadastros de ${nomeMod}?`;
     if (!confirm(aviso)) return;
     const btn = $('btnPbSalvar');
     btn.disabled = true;
     try {
-      const r = await DopinAPI.masterAtualizarPlano(preco, aplicarAtuais);
+      const r = await DopinAPI.masterAtualizarPlano(preco, aplicarAtuais, mod);
       $('modalPrecoBase').classList.add('hidden');
       await recarregar();
       alert(r.mensagem || 'Preço atualizado.');
@@ -79,7 +89,8 @@
       return;
     }
     clinicaAtual = c;
-    const cheio = Number(c.assin_valor) > 0 ? Number(c.assin_valor) : Number(window.db?.masterPrecoBase || 0);
+    const baseMod = c.modalidade === 'consultorio' ? window.db?.masterPrecoBaseConsultorio : window.db?.masterPrecoBase;
+    const cheio = Number(c.assin_valor) > 0 ? Number(c.assin_valor) : Number(baseMod || 0);
     const temEspecial = Number(c.assin_preco_especial) > 0;
     $('pcClinica').innerHTML = `<strong>${window.escapeHTML(c.nome)}</strong> — preço cheio: ${brl(cheio)}/mês` +
       (temEspecial ? `<br>Hoje paga ${brl(c.assin_preco_especial)}${c.assin_especial_ate ? ` até ${dataBR(c.assin_especial_ate)}` : ' (permanente)'}` : '');
@@ -129,7 +140,8 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    $('btnMasterPrecoBase')?.addEventListener('click', abrirPrecoBase);
+    $('btnMasterPrecoBase')?.addEventListener('click', () => abrirPrecoBase('clinica'));
+    $('btnMasterPrecoBaseConsultorio')?.addEventListener('click', () => abrirPrecoBase('consultorio'));
     $('formPrecoBase')?.addEventListener('submit', salvarPrecoBase);
     $('btnPbCancelar')?.addEventListener('click', () => $('modalPrecoBase').classList.add('hidden'));
     $('formPrecoClinica')?.addEventListener('submit', salvarPrecoClinica);

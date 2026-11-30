@@ -15,8 +15,27 @@
   function dadosCabecalhoPadrao() {
     const c = window.db?.config?.clinica || {};
     const u = window.sessaoAtual || {};
+    if (u.modalidade === 'consultorio') {
+      // Consultório: dados do Perfil Profissional; sem logo própria, usa a logo padrão do DôPin Saúde
+      const profNome = c.profissionalNome || u.usuario || 'Profissional Responsável';
+      const nome = c.nome || profNome;
+      const subtitulo = [nome !== profNome ? profNome : '', c.profissionalEspecialidade || ''].filter(Boolean).join(' — ');
+      return {
+        clinicaNome: nome,
+        subtitulo,
+        clinicaRazao: '',
+        clinicaCnpj: c.cnpj || '',
+        clinicaCro: c.cro || '',
+        croSemRotulo: true,
+        clinicaTelefone: c.telefone || '',
+        clinicaEmail: c.email || '',
+        clinicaEndereco: c.endereco || '',
+        logoDataUrl: window.clinicLogoDataUrl || window.logoPadraoDopinDataUrl || '',
+        profissionalNome: profNome
+      };
+    }
     return {
-      clinicaNome: c.nome || 'DôPin Saúde — Clínica Odontológica',
+      clinicaNome: c.nome || 'DôPin Saúde',
       clinicaRazao: c.razaoSocial || '',
       clinicaCnpj: c.cnpj || '',
       clinicaCro: c.cro || '',
@@ -507,9 +526,10 @@
       ? `<img src="${cab.logoDataUrl}" style="max-height:60px; max-width:150px; object-fit:contain;" />`
       : '';
     const info = [
+      cab.subtitulo || '',
       cab.clinicaRazao ? cab.clinicaRazao : '',
       cab.clinicaCnpj ? `CNPJ/CPF: ${cab.clinicaCnpj}` : '',
-      cab.clinicaCro ? `CRO: ${cab.clinicaCro}` : '',
+      cab.clinicaCro ? (cab.croSemRotulo ? cab.clinicaCro : `CRO: ${cab.clinicaCro}`) : '',
       cab.clinicaTelefone ? `Tel: ${cab.clinicaTelefone}` : '',
       cab.clinicaEndereco ? cab.clinicaEndereco : ''
     ].filter(Boolean).join(' • ');

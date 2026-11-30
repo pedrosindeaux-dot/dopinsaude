@@ -3704,3 +3704,112 @@ body.assinatura-bloqueada { overflow: hidden; }
 .btn-perigo { background: var(--danger); color: #fff; border: 1px solid var(--danger); }
 .btn-perigo:hover:not(:disabled) { filter: brightness(0.92); }
 .btn-perigo:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ==================== MODALIDADE DE ATENDIMENTO (CLÍNICA x CONSULTÓRIO) ==================== */
+.modalidade-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.modalidade-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  background: var(--white, #fff);
+  color: #475569;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+.modalidade-btn svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  color: #94a3b8;
+}
+
+.modalidade-btn__txt {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.modalidade-btn__txt strong {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.95rem;
+  color: var(--petrol-800);
+}
+
+.modalidade-btn__txt small {
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.modalidade-btn:hover {
+  border-color: var(--turquoise-500);
+}
+
+.modalidade-btn.active {
+  border-color: var(--turquoise-500);
+  background: var(--turquoise-50);
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.15);
+}
+
+.modalidade-btn.active svg {
+  color: var(--turquoise-600);
+}
+
+.modalidade-btn:focus-visible {
+  outline: 2px solid var(--turquoise-500);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .modalidade-btn { padding: 10px; gap: 8px; }
+  .modalidade-btn__txt small { display: none; }
+}
+
+/* Itens que só existem na modalidade Clínica (equipe, repasses, comissões) */
+body.modo-consultorio .so-clinica,
+body.modo-consultorio #tabelaMapaFoot { display: none !important; }
+/* Mapa do Consultório: sem colunas de vendedor/executor e comissões */
+body.modo-consultorio #tabelaMapa th:nth-child(6),
+body.modo-consultorio #tabelaMapa td:nth-child(6),
+body.modo-consultorio #tabelaMapa th:nth-child(7),
+body.modo-consultorio #tabelaMapa td:nth-child(7),
+body.modo-consultorio #tabelaMapa th:nth-child(9),
+body.modo-consultorio #tabelaMapa td:nth-child(9),
+body.modo-consultorio #tabelaMapa th:nth-child(10),
+body.modo-consultorio #tabelaMapa td:nth-child(10) { display: none; }
+body:not(.modo-consultorio) .so-consultorio { display: none !important; }
+
+/* Perfil profissional (Configurações) */
+.perfil-prof-logo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.logo-padrao-dopin {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.logo-padrao-dopin img { width: 40px; height: 40px; border-radius: 10px; }
+
+/* ===== Master: preços base por modalidade ===== */
+.master-precos-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.master-precos-grid .master-preco-base { margin-bottom: 0; }
+.tag-modalidade { display: inline-block; margin-top: 3px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.02em;
+  border-radius: 5px; padding: 1px 6px; background: #e2e8f0; color: var(--petrol-800); }
+.tag-modalidade.consultorio { background: var(--turquoise-100); color: var(--turquoise-600); }

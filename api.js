@@ -58,7 +58,7 @@ const DopinAPI = {
 
   // Auth & Senha
   registrarClinica(payload) { return this.request('/auth/registrar-clinica', { method: 'POST', body: payload }); },
-  login(usuario, senha) { return this.request('/auth/login', { method: 'POST', body: { usuario, senha } }); },
+  login(usuario, senha, modalidade) { return this.request('/auth/login', { method: 'POST', body: { usuario, senha, modalidade } }); },
   alterarSenha(payload) { return this.request('/auth/alterar-senha', { method: 'PUT', body: payload }); },
 
   // Assinatura (Asaas)
@@ -69,8 +69,8 @@ const DopinAPI = {
     return this.request(`/master/clinicas/${encodeURIComponent(clinicaId)}`, { method: 'DELETE', body: { confirmacao } });
   },
   masterPlano() { return this.request('/master/plano'); },
-  masterAtualizarPlano(preco, aplicarAtuais) {
-    return this.request('/master/plano', { method: 'PUT', body: { preco, aplicarAtuais } });
+  masterAtualizarPlano(preco, aplicarAtuais, modalidade = 'clinica') {
+    return this.request('/master/plano', { method: 'PUT', body: { preco, aplicarAtuais, modalidade } });
   },
   masterPrecoClinica(clinicaId, dados) {
     return this.request(`/master/clinicas/${encodeURIComponent(clinicaId)}/preco`, { method: 'PUT', body: dados });

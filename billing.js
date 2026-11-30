@@ -132,7 +132,7 @@
       ? (s.status === 'SUSPENDED' || s.status === 'OVERDUE_GRACE'
         ? 'O novo cartão será usado já para pagar a mensalidade em atraso.'
         : 'O novo cartão passa a ser usado nas próximas cobranças.')
-      : 'Plano único · acesso completo · cartão de crédito recorrente';
+      : `${window.sessaoAtual?.modalidade === 'consultorio' ? 'Plano Consultório' : 'Plano único'} · acesso completo · cartão de crédito recorrente`;
     $('ckGrupoDia').classList.toggle('hidden', modoCheckout === 'cartao');
     $('ckConfirmar').textContent = modoCheckout === 'cartao' ? 'Salvar cartão' : 'Confirmar assinatura';
     $('ckMsg').classList.add('hidden');

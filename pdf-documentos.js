@@ -239,9 +239,10 @@
       desenharLinhaRuns(doc, pi, xTexto, cy - tNome * 0.2, l, tNome, COR.petroleo);
     }
     const info = [
+      cab.subtitulo || '',
       cab.clinicaRazao || '',
       cab.clinicaCnpj ? `CNPJ/CPF: ${cab.clinicaCnpj}` : '',
-      cab.clinicaCro ? `CRO: ${cab.clinicaCro}` : '',
+      cab.clinicaCro ? (cab.croSemRotulo ? cab.clinicaCro : `CRO: ${cab.clinicaCro}`) : '',
       cab.clinicaTelefone ? `Tel: ${cab.clinicaTelefone}` : '',
       cab.clinicaEndereco || ''
     ].filter(Boolean).join(' • ');

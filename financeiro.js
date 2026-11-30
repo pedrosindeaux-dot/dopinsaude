@@ -272,7 +272,7 @@
         </table>
       </div>
 
-      <div class="card">
+      <div class="card so-clinica">
         <div class="card-header">
           <h3><i data-lucide="users"></i> Comissão / ganho por dentista</h3>
           <span class="hint">Líquido = comissões de venda + execução − descontos na produção do período.</span>

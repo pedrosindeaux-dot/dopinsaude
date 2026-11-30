@@ -57,7 +57,11 @@
           <div class="login-hero-features">
             <div class="hero-feat">
               <span class="feat-check turquoise">✓</span>
-              <span>Acesso segmentado: Administração, Recepção e Profissionais</span>
+              <span>Clínica: acesso segmentado para Administração, Recepção e Profissionais</span>
+            </div>
+            <div class="hero-feat">
+              <span class="feat-check turquoise">✓</span>
+              <span>Consultório: prontuário, agenda e financeiro com acesso único do profissional</span>
             </div>
             <div class="hero-feat">
               <span class="feat-check cyan">✓</span>
@@ -68,10 +72,21 @@
 
         <div class="login-form-side">
           <div class="login-form-box">
-            <h3>Acesse sua conta</h3>
-            <p class="login-desc">Selecione seu perfil de acesso e informe suas credenciais.</p>
+            <h3 id="tituloModalidade">Qual a sua modalidade de atendimento?</h3>
+            <p class="login-desc" id="loginDescModalidade">Escolha como você atende e informe suas credenciais.</p>
 
-            <div class="perfil-tabs" role="tablist">
+            <div class="modalidade-tabs" role="tablist" aria-labelledby="tituloModalidade">
+              <button type="button" class="modalidade-btn active" role="tab" aria-selected="true" data-modalidade="clinica">
+                <i data-lucide="building-2"></i>
+                <span class="modalidade-btn__txt"><strong>Clínica</strong><small>Equipe com recepção e profissionais</small></span>
+              </button>
+              <button type="button" class="modalidade-btn" role="tab" aria-selected="false" data-modalidade="consultorio">
+                <i data-lucide="stethoscope"></i>
+                <span class="modalidade-btn__txt"><strong>Consultório</strong><small>Profissional com acesso único</small></span>
+              </button>
+            </div>
+
+            <div class="perfil-tabs" id="perfilTabsClinica" role="tablist" aria-label="Perfil de acesso da clínica">
               <button type="button" class="perfil-btn active" data-perfil="Profissional">Profissional</button>
               <button type="button" class="perfil-btn" data-perfil="Recepção">Recepção</button>
               <button type="button" class="perfil-btn" data-perfil="Administração">Administração</button>
@@ -79,10 +94,11 @@
 
             <form id="formLogin">
               <input type="hidden" id="loginPerfil" value="Profissional" />
+              <input type="hidden" id="loginModalidade" value="clinica" />
 
               <div class="login-field">
                 <label for="loginUsuario">Usuário</label>
-                <input type="text" id="loginUsuario" placeholder="ex: dr.pedro" required />
+                <input type="text" id="loginUsuario" placeholder="ex: dra.ana" required />
               </div>
 
               <div class="login-field">
@@ -172,7 +188,7 @@
     <!-- Navegação por Abas -->
     <nav class="tabs-nav no-print">
       <button class="tab-btn active" data-tab="mapa" id="navTabMapa">
-        <i data-lucide="clipboard-list"></i> Mapa Diário
+        <i data-lucide="clipboard-list"></i> <span data-txt-consultorio="Atendimentos do Dia">Mapa Diário</span>
       </button>
       <button class="tab-btn hidden" data-tab="agenda" id="navTabAgenda">
         <i data-lucide="calendar-days"></i> Agenda
@@ -226,8 +242,8 @@
       <section id="tab-mapa" class="tab-content active">
         <div class="card" id="cardFormMapa">
           <div class="card-header">
-            <h2>Novo Atendimento / Venda</h2>
-            <span class="hint">Selecione um paciente cadastrado. Ortodontia (ORTO) é isenta de desconto de maquineta na comissão de execução.</span>
+            <h2 data-txt-consultorio="Novo Atendimento">Novo Atendimento / Venda</h2>
+            <span class="hint" data-txt-consultorio="Selecione um paciente cadastrado (ou lance com cadastro provisório). A taxa da maquineta é descontada automaticamente do valor recebido.">Selecione um paciente cadastrado. Ortodontia (ORTO) é isenta de desconto de maquineta na comissão de execução.</span>
           </div>
 
           <!-- Modo edição de um lançamento existente -->
@@ -283,7 +299,7 @@
               <select id="mEspecialidade" required></select>
             </div>
 
-            <div class="form-group">
+            <div class="form-group so-clinica">
               <label>Dentista Vendedor *</label>
               <select id="mDentistaVenda" required></select>
             </div>
@@ -298,12 +314,12 @@
               <select id="mFormaPagamento" required></select>
             </div>
 
-            <div class="form-group">
+            <div class="form-group so-clinica">
               <label>Dentista Executor *</label>
               <select id="mDentistaExec" required></select>
             </div>
 
-            <div class="form-group">
+            <div class="form-group so-clinica">
               <label>Valor Executado Bruto (R$) *</label>
               <input type="number" id="mValorExecBruto" step="0.01" inputmode="decimal" min="0" placeholder="Igual ao pago ou parcial" required />
             </div>
@@ -322,15 +338,15 @@
 
             <div class="preview-strip">
               <div><span>Valor Final (Líq.):</span> <strong id="prevValorFinal">R$ 0,00</strong></div>
-              <div><span>Comissão Venda:</span> <strong id="prevComVenda">R$ 0,00</strong></div>
-              <div><span>Exec. Base:</span> <strong id="prevExecLiq">R$ 0,00</strong> <small id="prevOrtoTag" class="status-tag realizado hidden">Isento taxa (ORTO)</small></div>
-              <div><span>Comissão Exec.:</span> <strong id="prevComExec">R$ 0,00</strong></div>
-              <div class="highlight"><span>Comissão Total:</span> <strong id="prevComTotal">R$ 0,00</strong></div>
+              <div class="so-clinica"><span>Comissão Venda:</span> <strong id="prevComVenda">R$ 0,00</strong></div>
+              <div class="so-clinica"><span>Exec. Base:</span> <strong id="prevExecLiq">R$ 0,00</strong> <small id="prevOrtoTag" class="status-tag realizado hidden">Isento taxa (ORTO)</small></div>
+              <div class="so-clinica"><span>Comissão Exec.:</span> <strong id="prevComExec">R$ 0,00</strong></div>
+              <div class="highlight so-clinica"><span>Comissão Total:</span> <strong id="prevComTotal">R$ 0,00</strong></div>
             </div>
 
             <div class="form-actions">
               <button type="submit" id="btnSubmitMapa" class="btn btn-primary">
-                <i data-lucide="plus-circle"></i> <span>Lançar no Mapa</span>
+                <i data-lucide="plus-circle"></i> <span data-txt-consultorio="Lançar Atendimento">Lançar no Mapa</span>
               </button>
             </div>
           </form>
@@ -338,7 +354,7 @@
 
         <div class="card">
           <div class="card-header">
-            <h2>Lançamentos Aprovados do Dia</h2>
+            <h2 data-txt-consultorio="Atendimentos do Dia">Lançamentos Aprovados do Dia</h2>
             <span class="hint hidden" id="hintMapaProfissional">Visualização somente leitura dos seus atendimentos lançados no dia.</span>
             <label class="mapa-ordenar-mobile">
               <span>Ordenar:</span>
@@ -991,7 +1007,7 @@
       <section id="tab-saidas" class="tab-content">
         <div class="card">
           <div class="card-header">
-            <h2>Registrar Saída de Caixa / Desconto Dentista</h2>
+            <h2 data-txt-consultorio="Registrar Saída de Caixa">Registrar Saída de Caixa / Desconto Dentista</h2>
           </div>
 
           <form id="formSaidas" class="grid-form">
@@ -1015,7 +1031,7 @@
               <select id="sOrigem">
                 <option value="Gaveta">Gaveta (Dinheiro em Espécie)</option>
                 <option value="Conta/Pix">Conta Bancária / Pix</option>
-                <option value="Desconto Produção">Apenas Desconto em Folha Dentista</option>
+                <option value="Desconto Produção" class="so-clinica-opcao">Apenas Desconto em Folha Dentista</option>
               </select>
             </div>
 
@@ -1345,7 +1361,7 @@
           </div>
         </div>
 
-        <div class="card no-print">
+        <div class="card no-print so-clinica">
           <div class="card-header">
             <h3>Desempenho &amp; Repasses por Dentista (Ano)</h3>
           </div>
@@ -1407,7 +1423,7 @@
       <!-- ==================== ABA 6: CONFIGURAÇÕES (PROTEGIDA) ==================== -->
       <section id="tab-config" class="tab-content no-print">
         <div class="card-header-bar">
-          <h2>Configurações da Clínica &amp; Sistema</h2>
+          <h2 data-txt-consultorio="Configurações do Consultório">Configurações da Clínica &amp; Sistema</h2>
           <button id="btnBloquearConfig" class="btn btn-sm btn-outline">
             <i data-lucide="lock"></i> Bloquear Aba
           </button>
@@ -1417,21 +1433,27 @@
         <div class="card" id="cardAssinatura">
           <div class="card-header">
             <h3><i data-lucide="credit-card"></i> Assinatura DôPin Saúde</h3>
-            <span class="hint">Plano único com acesso completo, cobrado mensalmente no cartão de crédito.</span>
+            <span class="hint" data-txt-consultorio="Plano Consultório, cobrado mensalmente no cartão de crédito.">Plano único com acesso completo, cobrado mensalmente no cartão de crédito.</span>
           </div>
           <div id="assinaturaResumo" class="assinatura-resumo"><p class="hint">Carregando...</p></div>
         </div>
 
         <!-- Dados da Clínica + Logo (R2) -->
-        <div class="card clinic-profile-card">
+        <div class="card clinic-profile-card" id="cardPerfilClinica">
           <div class="card-header">
-            <h3><i data-lucide="building-2"></i> Dados da Clínica &amp; Logomarca</h3>
-            <span class="hint">A logo fica salva no Cloudflare R2 e é inserida automaticamente nos documentos e impressos.</span>
+            <h3><i data-lucide="building-2"></i> <span data-txt-consultorio="Perfil Profissional &amp; Logomarca">Dados da Clínica &amp; Logomarca</span></h3>
+            <span class="hint" data-txt-consultorio="Seus dados e sua logo aparecem no cabeçalho do sistema e em receitas, atestados, declarações e prontuários. Enquanto você não enviar sua logo, usamos a logo do DôPin Saúde.">A logo fica salva no Cloudflare R2 e é inserida automaticamente nos documentos e impressos.</span>
           </div>
 
           <div class="logo-preview-box">
-            <img id="cfgLogoPreview" src="" alt="Logo da clínica" class="hidden" />
-            <div id="cfgLogoPlaceholder" class="hint">Nenhuma logo enviada ainda.</div>
+            <img id="cfgLogoPreview" src="" alt="Logo" class="hidden" />
+            <div id="cfgLogoPlaceholder" class="hint">
+              <span class="so-clinica">Nenhuma logo enviada ainda.</span>
+              <span class="logo-padrao-dopin so-consultorio">
+                <img src="icon-192.png" alt="" />
+                <span>Logo padrão do DôPin Saúde<br /><small class="hint">Envie a sua logo para substituir.</small></span>
+              </span>
+            </div>
             <form id="formUploadLogo" class="inline-form" style="margin-bottom:0; margin-left:auto;">
               <input type="file" id="cfgLogoArquivo" accept="image/jpeg,image/png,image/webp" required />
               <button type="submit" id="btnEnviarLogo" class="btn btn-primary btn-sm">
@@ -1441,20 +1463,28 @@
           </div>
 
           <form id="formDadosClinica" class="grid-form">
-            <div class="form-group">
-              <label>Nome Fantasia / Nome da Clínica *</label>
-              <input type="text" id="cfgClinicaNome" placeholder="Ex: Clínica Odontológica Sorriso e Vida" required />
+            <div class="form-group so-consultorio">
+              <label for="cfgProfNome">Nome do Profissional *</label>
+              <input type="text" id="cfgProfNome" maxlength="160" placeholder="Ex: Dra. Ana Souza" />
+            </div>
+            <div class="form-group so-consultorio">
+              <label for="cfgProfEspecialidade">Profissão / Especialidade</label>
+              <input type="text" id="cfgProfEspecialidade" maxlength="160" placeholder="Ex: Cirurgiã-Dentista — Ortodontia" />
             </div>
             <div class="form-group">
+              <label for="cfgClinicaNome" data-txt-consultorio="Nome do Consultório *">Nome Fantasia / Nome da Clínica *</label>
+              <input type="text" id="cfgClinicaNome" placeholder="Ex: Clínica Odontológica Sorriso e Vida" required />
+            </div>
+            <div class="form-group so-clinica">
               <label>Razão Social</label>
               <input type="text" id="cfgClinicaRazao" placeholder="Razão Social" />
             </div>
             <div class="form-group">
-              <label>CNPJ ou CPF</label>
+              <label data-txt-consultorio="CPF ou CNPJ">CNPJ ou CPF</label>
               <input type="text" id="cfgClinicaCnpj" placeholder="00.000.000/0001-00" />
             </div>
             <div class="form-group">
-              <label>CRO da Clínica / Resp. Técnico</label>
+              <label data-txt-consultorio="Registro no Conselho (CRO, CRM, CRF...)">CRO da Clínica / Resp. Técnico</label>
               <input type="text" id="cfgClinicaCro" placeholder="Ex: CRO-CE CL-1234" />
             </div>
             <div class="form-group">
@@ -1462,7 +1492,7 @@
               <input type="text" id="cfgClinicaTelefone" inputmode="tel" placeholder="(85) 99999-9999" />
             </div>
             <div class="form-group">
-              <label>E-mail Institucional</label>
+              <label data-txt-consultorio="E-mail Profissional">E-mail Institucional</label>
               <input type="email" id="cfgClinicaEmail" placeholder="contato@suaclinica.com.br" />
             </div>
             <div class="form-group form-span-2">
@@ -1471,7 +1501,7 @@
             </div>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary">
-                <i data-lucide="save"></i> Salvar Dados da Clínica
+                <i data-lucide="save"></i> <span data-txt-consultorio="Salvar Perfil Profissional">Salvar Dados da Clínica</span>
               </button>
             </div>
           </form>
@@ -1535,7 +1565,7 @@
           <!-- Alteração da Senha Administrativa (Item 15) -->
           <div class="card">
             <div class="card-header">
-              <h3><i data-lucide="key-round"></i> Alterar Senha Administrativa</h3>
+              <h3><i data-lucide="key-round"></i> <span data-txt-consultorio="Alterar Senha de Acesso">Alterar Senha Administrativa</span></h3>
             </div>
             <form id="formAlterarSenha" class="grid-form">
               <div class="form-group form-span-full">
@@ -1559,7 +1589,7 @@
           </div>
 
           <!-- Comissão Geral de Venda -->
-          <div class="card">
+          <div class="card so-clinica">
             <div class="card-header">
               <h3>Comissão de Venda (%)</h3>
             </div>
@@ -1574,11 +1604,11 @@
           </div>
 
           <!-- Dentistas Prestadores -->
-          <div class="card">
+          <div class="card so-clinica">
             <div class="card-header"><h3>Dentistas Prestadores (Acesso)</h3></div>
             <form id="formAddDentista" class="inline-form">
-              <input type="text" id="cfgDentistaNome" placeholder="Nome (ex: Dr. Pedro)" required />
-              <input type="text" id="cfgDentistaUsuario" placeholder="Usuário (ex: dr.pedro)" required />
+              <input type="text" id="cfgDentistaNome" placeholder="Nome (ex: Dra. Ana)" required />
+              <input type="text" id="cfgDentistaUsuario" placeholder="Usuário (ex: dra.ana)" required />
               <input type="text" id="cfgDentistaSenha" placeholder="Senha de acesso" required />
               <button type="submit" class="btn btn-primary">Adicionar</button>
             </form>
@@ -1586,7 +1616,7 @@
           </div>
 
           <!-- Acessos da Recepção -->
-          <div class="card">
+          <div class="card so-clinica">
             <div class="card-header"><h3>Acessos da Recepção</h3></div>
             <form id="formAddRecepcao" class="inline-form">
               <input type="text" id="cfgRecepcaoNome" placeholder="Nome (ex: Ana Recepção)" required />
@@ -1599,10 +1629,10 @@
 
           <!-- Especialidades & Taxas -->
           <div class="card">
-            <div class="card-header"><h3>Repasse por Especialidade (%)</h3></div>
+            <div class="card-header"><h3 data-txt-consultorio="Especialidades / Tipos de Atendimento">Repasse por Especialidade (%)</h3></div>
             <form id="formAddEspecialidade" class="inline-form">
               <input type="text" id="cfgEspNome" placeholder="Nova especialidade" required />
-              <input type="number" id="cfgEspPerc" step="0.1" min="0" max="100" placeholder="%" required />
+              <input type="number" id="cfgEspPerc" class="so-clinica" step="0.1" min="0" max="100" placeholder="%" required />
               <button type="submit" class="btn btn-primary">Adicionar</button>
             </form>
             <ul id="listaEspecialidades" class="editable-list"></ul>
@@ -1619,12 +1649,20 @@
       <section id="tab-master-criar" class="tab-content">
         <div class="card clinic-profile-card">
           <div class="card-header">
-            <h2><i data-lucide="building-2"></i> Criar Nova Clínica &amp; 1º Acesso Administrativo</h2>
+            <h2><i data-lucide="building-2"></i> Criar Nova Clínica / Consultório &amp; 1º Acesso</h2>
             <span class="hint">O proprietário receberá a senha provisória e será orientado a alterá-la no primeiro acesso.</span>
           </div>
           <form id="formMasterCriarClinica" class="grid-form">
+            <div class="form-group form-span-full">
+              <label for="mCadModalidade">Modalidade de atendimento *</label>
+              <select id="mCadModalidade">
+                <option value="clinica">Clínica — equipe com Administração, Recepção e Profissionais</option>
+                <option value="consultorio">Consultório — profissional com acesso único (login e senha)</option>
+              </select>
+              <small class="hint" id="mCadModalidadeHint">O valor mensal segue o preço base da modalidade escolhida.</small>
+            </div>
             <div class="form-group">
-              <label>Nome da Clínica *</label>
+              <label id="mCadNomeClinicaLabel">Nome da Clínica *</label>
               <input type="text" id="mCadNomeClinica" placeholder="Ex: Clínica Sorriso &amp; Vida" required />
             </div>
             <div class="form-group">
@@ -1639,7 +1677,7 @@
               <label>E-mail da Clínica</label>
               <input type="email" id="mCadEmail" placeholder="contato@clinica.com.br" />
             </div>
-            <div class="form-group">
+            <div class="form-group" id="grpMCadPlano">
               <label>Plano *</label>
               <select id="mCadPlano">
                 <option value="basico">Básico</option>
@@ -1693,14 +1731,25 @@
           <p class="hint" style="margin-bottom:14px;">
             Clínicas com status <strong>Suspensa</strong> têm o login bloqueado automaticamente para todos os usuários, mantendo todos os dados preservados.
           </p>
-          <div class="master-preco-base">
-            <div>
-              <span class="hint">Preço base do plano (mensal)</span>
-              <strong id="masterPrecoBase">—</strong>
+          <div class="master-precos-grid">
+            <div class="master-preco-base">
+              <div>
+                <span class="hint">Preço base — Clínica (mensal)</span>
+                <strong id="masterPrecoBase">—</strong>
+              </div>
+              <button type="button" id="btnMasterPrecoBase" class="btn btn-outline btn-sm">
+                <i data-lucide="pencil"></i> Editar preço base
+              </button>
             </div>
-            <button type="button" id="btnMasterPrecoBase" class="btn btn-outline btn-sm">
-              <i data-lucide="pencil"></i> Editar preço base
-            </button>
+            <div class="master-preco-base">
+              <div>
+                <span class="hint">Preço base — Consultório (mensal)</span>
+                <strong id="masterPrecoBaseConsultorio">—</strong>
+              </div>
+              <button type="button" id="btnMasterPrecoBaseConsultorio" class="btn btn-outline btn-sm">
+                <i data-lucide="pencil"></i> Editar preço base
+              </button>
+            </div>
           </div>
           <div class="table-responsive">
             <table>
@@ -1942,19 +1991,20 @@
   <!-- Modal: preço base do plano (Master) -->
   <div id="modalPrecoBase" class="modal-backdrop hidden no-print">
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="pbTitulo">
-      <h3 id="pbTitulo"><i data-lucide="tag"></i> Preço base do plano</h3>
-      <p class="hint">É o valor mensal cobrado das clínicas que não têm preço especial.</p>
+      <h3 id="pbTitulo"><i data-lucide="tag"></i> Preço base do plano — <span id="pbModalidadeNome">Clínica</span></h3>
+      <p class="hint">É o valor mensal cobrado dos cadastros desta modalidade que não têm preço especial.</p>
       <form id="formPrecoBase" style="display:flex; flex-direction:column; gap:12px;">
+        <input type="hidden" id="pbModalidade" value="clinica" />
         <div class="form-group">
           <label for="pbPreco">Novo preço mensal (R$)</label>
           <input type="text" id="pbPreco" inputmode="decimal" placeholder="Ex.: 149,00" required />
         </div>
         <fieldset class="ck-fieldset">
-          <legend>Aplicar também às clínicas que já usam o sistema?</legend>
+          <legend>Aplicar também aos cadastros desta modalidade que já usam o sistema?</legend>
           <label class="preco-opcao"><input type="radio" name="pbAplicar" value="nao" checked />
-            <span><strong>Não</strong> — só clínicas novas. As atuais continuam com o preço que já tinham.</span></label>
+            <span><strong>Não</strong> — só novos cadastros. Os atuais continuam com o preço que já tinham.</span></label>
           <label class="preco-opcao"><input type="radio" name="pbAplicar" value="sim" />
-            <span><strong>Sim</strong> — todas as clínicas pagantes passam a pagar o novo valor a partir da próxima cobrança (cortesias e preços especiais ativos não mudam).</span></label>
+            <span><strong>Sim</strong> — todos os cadastros pagantes desta modalidade passam a pagar o novo valor a partir da próxima cobrança (cortesias e preços especiais ativos não mudam).</span></label>
         </fieldset>
         <p id="pbMsg" class="hint hidden" role="status"></p>
         <div class="modal-actions">

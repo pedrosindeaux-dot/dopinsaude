@@ -109,6 +109,9 @@ function aplicarLogoNaInterface() {
   const placeholder = document.getElementById('cfgLogoPlaceholder');
   const headerBadge = document.getElementById('headerLogoBadge');
 
+  if (headerBadge && window.__logoPadraoHeader === undefined && !headerBadge.classList.contains('com-logo-clinica')) {
+    window.__logoPadraoHeader = headerBadge.innerHTML;
+  }
   if (window.clinicLogoDataUrl) {
     if (preview) {
       preview.src = window.clinicLogoDataUrl;
@@ -122,6 +125,11 @@ function aplicarLogoNaInterface() {
   } else {
     if (preview) preview.classList.add('hidden');
     if (placeholder) placeholder.classList.remove('hidden');
+    // Sem logo própria: volta para a logo padrão do DôPin Saúde no cabeçalho
+    if (headerBadge && headerBadge.classList.contains('com-logo-clinica')) {
+      if (window.__logoPadraoHeader) headerBadge.innerHTML = window.__logoPadraoHeader;
+      headerBadge.classList.remove('com-logo-clinica');
+    }
   }
 }
 
@@ -153,6 +161,15 @@ async function carregarDadosDaNuvem() {
     }
 
     const c = res.clinica || {};
+    const modalidadeClinica = c.modalidade === 'consultorio' ? 'consultorio' : 'clinica';
+    if (window.sessaoAtual) {
+      window.sessaoAtual.modalidade = modalidadeClinica;
+      // Consultório: o login único também é o profissional dos atendimentos e da agenda
+      if (modalidadeClinica === 'consultorio' && !window.sessaoAtual.dentistaId) {
+        const eu = (res.usuarios || []).find((u) => u.usuario === window.sessaoAtual.loginUsuario);
+        if (eu) window.sessaoAtual.dentistaId = eu.id;
+      }
+    }
     window.db.config = {
       percentualVenda: Number(c.percentual_venda ?? 5),
       clinica: {
@@ -163,9 +180,14 @@ async function carregarDadosDaNuvem() {
         telefone: c.telefone || '',
         email: c.email || '',
         endereco: c.endereco || '',
-        logoR2Key: c.logo_r2_key || ''
+        logoR2Key: c.logo_r2_key || '',
+        modalidade: modalidadeClinica,
+        profissionalNome: c.profissional_nome || '',
+        profissionalEspecialidade: c.profissional_especialidade || ''
       },
-      dentistas: (res.usuarios || []).filter((u) => u.perfil === 'Profissional'),
+      dentistas: (res.usuarios || []).filter(
+        (u) => u.perfil === 'Profissional' || (modalidadeClinica === 'consultorio' && u.perfil === 'Administração')
+      ),
       recepcionistas: (res.usuarios || []).filter((u) => u.perfil === 'Recepção'),
       especialidades: (res.especialidades || []).map((e) => ({
         id: e.id,
@@ -235,8 +257,10 @@ async function carregarDadosDaNuvem() {
     }));
 
     if (c.logo_r2_key) await carregarLogoClinica();
+    else { window.clinicLogoDataUrl = null; aplicarLogoNaInterface(); }
     if (window.MedicamentosModule) await window.MedicamentosModule.carregar();
 
+    aplicarModalidade(modalidadeClinica);
     atualizarCabecalhoClinica();
     popularSelects();
     atualizarAlertasRetroativos();
@@ -534,7 +558,7 @@ function configurarLogin() {
 
   const atualizarPerfilLogin = (perfil) => {
     inputPerfil.value = perfil;
-    if (perfil === 'Profissional') inputUsuario.placeholder = 'ex: dr.pedro';
+    if (perfil === 'Profissional') inputUsuario.placeholder = 'ex: dra.ana';
     else if (perfil === 'Recepção') inputUsuario.placeholder = 'ex: recepcao';
     else inputUsuario.placeholder = 'Usuário administrativo';
     document.getElementById('loginErro').classList.add('hidden');
@@ -548,7 +572,35 @@ function configurarLogin() {
     });
   });
 
+  // Modalidade de atendimento: Clínica (perfis) x Consultório (login e senha direto)
+  const botoesModalidade = document.querySelectorAll('.modalidade-btn');
+  const inputModalidade = document.getElementById('loginModalidade');
+  const selecionarModalidade = (modalidade) => {
+    const mod = modalidade === 'consultorio' ? 'consultorio' : 'clinica';
+    inputModalidade.value = mod;
+    botoesModalidade.forEach((b) => {
+      const ativo = b.dataset.modalidade === mod;
+      b.classList.toggle('active', ativo);
+      b.setAttribute('aria-selected', ativo ? 'true' : 'false');
+    });
+    document.getElementById('perfilTabsClinica')?.classList.toggle('hidden', mod === 'consultorio');
+    const desc = document.getElementById('loginDescModalidade');
+    if (mod === 'consultorio') {
+      if (desc) desc.textContent = 'Acesso do profissional: informe seu usuário e senha.';
+      inputUsuario.placeholder = 'Seu usuário do consultório';
+    } else {
+      if (desc) desc.textContent = 'Selecione seu perfil de acesso e informe suas credenciais.';
+      atualizarPerfilLogin(inputPerfil.value || 'Profissional');
+    }
+    document.getElementById('loginErro').classList.add('hidden');
+    try { localStorage.setItem('dopin_modalidade_login', mod); } catch { /* ignora */ }
+  };
+  botoesModalidade.forEach((btn) => btn.addEventListener('click', () => selecionarModalidade(btn.dataset.modalidade)));
+
   atualizarPerfilLogin('Profissional');
+  let modalidadeSalva = 'clinica';
+  try { modalidadeSalva = localStorage.getItem('dopin_modalidade_login') || 'clinica'; } catch { /* ignora */ }
+  selecionarModalidade(modalidadeSalva);
 
   document.getElementById('btnToggleLoginSenha').addEventListener('click', () => {
     const inp = document.getElementById('loginSenha');
@@ -573,7 +625,7 @@ function configurarLogin() {
     btnSubmit.disabled = true;
 
     try {
-      const res = await DopinAPI.login(usuarioDigitado, senhaDigitada);
+      const res = await DopinAPI.login(usuarioDigitado, senhaDigitada, inputModalidade.value);
       DopinAPI.setToken(res.token, manter);
       const u = res.usuario;
       await iniciarSessao(
@@ -581,13 +633,16 @@ function configurarLogin() {
           usuario: u.nome,
           loginUsuario: u.usuario,
           perfil: u.perfil,
-          dentistaId: u.perfil === 'Profissional' ? u.id : null,
+          modalidade: u.perfil === 'SuperAdmin' ? null : (u.modalidade || 'clinica'),
+          dentistaId: u.perfil === 'Profissional' || u.modalidade === 'consultorio' ? u.id : null,
           recepcaoId: u.perfil === 'Recepção' ? u.id : null,
           trocarSenha: Boolean(u.trocar_senha)
         },
         manter
       );
     } catch (err) {
+      // Login de outra modalidade: já deixa a aba certa selecionada
+      if (err.status === 409 && err.dados?.modalidade_correta) selecionarModalidade(err.dados.modalidade_correta);
       erroEl.textContent = err.message || 'Usuário ou senha incorretos.';
       erroEl.classList.remove('hidden');
     } finally {
@@ -623,7 +678,8 @@ async function iniciarSessao(dados, salvarNoStorage = false) {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(dados));
   }
 
-  document.getElementById('usuarioLogadoInfo').textContent = `${dados.usuario} (${dados.perfil})`;
+  document.getElementById('usuarioLogadoInfo').textContent =
+    `${dados.usuario} (${dados.modalidade === 'consultorio' ? 'Consultório' : dados.perfil})`;
 
   const tabMapa = document.getElementById('navTabMapa');
   const tabAgenda = document.getElementById('navTabAgenda');
@@ -707,6 +763,7 @@ async function iniciarSessao(dados, salvarNoStorage = false) {
   }
 
   if (window.FinanceiroModule) window.FinanceiroModule.aplicarPerfil(dados.perfil);
+  aplicarModalidade(dados.modalidade);
 
   document.getElementById('loginScreen').classList.add('hidden');
   document.getElementById('appShell').classList.remove('hidden');
@@ -717,12 +774,72 @@ async function iniciarSessao(dados, salvarNoStorage = false) {
   }
 }
 
+// ==================== MODALIDADE: CLÍNICA x CONSULTÓRIO ====================
+function isConsultorio() {
+  return window.sessaoAtual?.modalidade === 'consultorio';
+}
+
+// Ajusta a interface para a modalidade da conta. No Consultório não existem recepção,
+// dentistas prestadores, repasses, comissões nem aprovações: um único login faz tudo.
+function aplicarModalidade(modalidade) {
+  const consultorio = modalidade === 'consultorio' && window.sessaoAtual?.perfil !== 'SuperAdmin';
+  document.body.classList.toggle('modo-consultorio', consultorio);
+  const infoUsuario = document.getElementById('usuarioLogadoInfo');
+  if (infoUsuario && window.sessaoAtual?.usuario) {
+    infoUsuario.textContent = `${window.sessaoAtual.usuario} (${consultorio ? 'Consultório' : window.sessaoAtual.perfil})`;
+  }
+
+  // Textos com versão própria para o Consultório (data-txt-consultorio)
+  document.querySelectorAll('[data-txt-consultorio]').forEach((el) => {
+    if (el.dataset.txtClinica === undefined) el.dataset.txtClinica = el.textContent;
+    el.textContent = consultorio ? el.dataset.txtConsultorio : el.dataset.txtClinica;
+  });
+
+  // Opções de select que só existem na Clínica (ex.: desconto em folha do dentista)
+  document.querySelectorAll('option.so-clinica-opcao').forEach((op) => {
+    op.hidden = consultorio;
+    op.disabled = consultorio;
+    if (consultorio && op.selected) op.parentElement.selectedIndex = 0;
+  });
+
+  const perc = document.getElementById('cfgEspPerc');
+  if (perc) perc.required = !consultorio;
+  const profNome = document.getElementById('cfgProfNome');
+  if (profNome) profNome.required = consultorio;
+
+  if (consultorio) carregarLogoPadraoDopin();
+
+  if (consultorio && window.sessaoAtual?.perfil === 'Administração') {
+    document.getElementById('navTabPagamentos')?.classList.add('hidden');
+    document.getElementById('navTabAprovacoes')?.classList.add('hidden');
+    const ativa = document.querySelector('.tab-btn.active');
+    if (ativa && ['pagamentos', 'aprovacoes'].includes(ativa.dataset.tab)) ativarAba('mapa');
+  }
+}
+
+// Logo padrão do DôPin (data URL) para os documentos do Consultório sem logo própria
+async function carregarLogoPadraoDopin() {
+  if (window.logoPadraoDopinDataUrl) return;
+  try {
+    const blob = await (await fetch('icon-192.png')).blob();
+    window.logoPadraoDopinDataUrl = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = rej;
+      r.readAsDataURL(blob);
+    });
+  } catch {
+    window.logoPadraoDopinDataUrl = '';
+  }
+}
+
 function encerrarSessao() {
   window.sessaoAtual = null;
   window.AgendaModule?.limpar();
   window.BillingModule?.limpar();
   if (document.getElementById('mEditId')?.value) sairModoEdicaoMapa();
   window.clinicLogoDataUrl = null;
+  aplicarModalidade('clinica');
   abasDesbloqueadas = { geral: false, config: false };
   DopinAPI.limparToken();
   localStorage.removeItem(SESSION_KEY);
@@ -827,7 +944,10 @@ function popularSelects() {
   const opcoesDentistas = window.db.config.dentistas
     .map((dent) => `<option value="${window.escapeHTML(dent.id)}">${window.escapeHTML(dent.nome)}</option>`)
     .join('');
-  const dentistasComAusente = `<option value="AUSENTE">Ausente (Sem comissão)</option>${opcoesDentistas}`;
+  // Consultório: o próprio profissional é vendedor e executor (sem opção "Ausente")
+  const dentistasComAusente = isConsultorio()
+    ? opcoesDentistas
+    : `<option value="AUSENTE">Ausente (Sem comissão)</option>${opcoesDentistas}`;
 
   document.getElementById('mDentistaVenda').innerHTML = dentistasComAusente;
   document.getElementById('mDentistaExec').innerHTML = dentistasComAusente;
@@ -1127,13 +1247,17 @@ function configurarFormularios() {
       email: document.getElementById('cfgClinicaEmail').value.trim(),
       endereco: document.getElementById('cfgClinicaEndereco').value.trim()
     };
+    if (isConsultorio()) {
+      dadosClinica.profissionalNome = document.getElementById('cfgProfNome').value.trim();
+      dadosClinica.profissionalEspecialidade = document.getElementById('cfgProfEspecialidade').value.trim();
+    }
     try {
       await DopinAPI.salvarClinica(dadosClinica);
       window.db.config.clinica = { ...window.db.config.clinica, ...dadosClinica };
       atualizarCabecalhoClinica();
-      alert('Dados da clínica salvos na nuvem com sucesso!');
+      alert(isConsultorio() ? 'Perfil profissional salvo com sucesso!' : 'Dados da clínica salvos na nuvem com sucesso!');
     } catch (err) {
-      alert(`Erro ao salvar dados da clínica: ${err.message}`);
+      alert(`Erro ao salvar: ${err.message}`);
     }
   });
 
@@ -2145,6 +2269,10 @@ function renderizarConfig() {
   document.getElementById('cfgClinicaTelefone').value = c.telefone || '';
   document.getElementById('cfgClinicaEmail').value = c.email || '';
   document.getElementById('cfgClinicaEndereco').value = c.endereco || '';
+  const profNomeEl = document.getElementById('cfgProfNome');
+  if (profNomeEl) profNomeEl.value = c.profissionalNome || window.sessaoAtual?.usuario || '';
+  const profEspEl = document.getElementById('cfgProfEspecialidade');
+  if (profEspEl) profEspEl.value = c.profissionalEspecialidade || '';
   document.getElementById('cfgComissaoVenda').value = window.db.config.percentualVenda ?? 5;
   aplicarLogoNaInterface();
   if (window.FinanceiroModule) window.FinanceiroModule.renderizarFuncionarios();
@@ -2167,9 +2295,9 @@ function renderizarConfig() {
         <li>
           <span><strong>${window.escapeHTML(e.nome)}</strong></span>
           <div class="item-actions">
-            <input type="number" step="0.1" min="0" max="100" class="inline-edit"
+            <span class="so-clinica"><input type="number" step="0.1" min="0" max="100" class="inline-edit"
               value="${Number(e.percentual) || 0}"
-              onchange="atualizarEspecialidadeNuvem('${window.escapeHTML(e.id)}', this.value)" /> %
+              onchange="atualizarEspecialidadeNuvem('${window.escapeHTML(e.id)}', this.value)" /> %</span>
             <button type="button" class="btn-danger-sm" onclick="excluirEspecialidadeNuvem('${window.escapeHTML(e.id)}')">Excluir</button>
           </div>
         </li>`
@@ -2238,8 +2366,29 @@ window.removerUsuarioNuvem = async function (id) {
 };
 
 // ==================== PAINEL MASTER (SUPER ADMIN) ====================
+// Formulário de criação do Master: Consultório não tem plano Básico/Profissional/Premium
+function atualizarFormCriarMaster() {
+  const consultorio = document.getElementById('mCadModalidade')?.value === 'consultorio';
+  document.getElementById('grpMCadPlano')?.classList.toggle('hidden', consultorio);
+  const lbl = document.getElementById('mCadNomeClinicaLabel');
+  if (lbl) lbl.textContent = consultorio ? 'Nome do Consultório *' : 'Nome da Clínica *';
+  const hint = document.getElementById('mCadModalidadeHint');
+  const preco = consultorio ? window.db?.masterPrecoBaseConsultorio : window.db?.masterPrecoBase;
+  if (hint) {
+    hint.textContent = Number(preco) > 0
+      ? `Valor mensal: ${window.fmtBRL(preco)} (preço base da modalidade).`
+      : 'O valor mensal segue o preço base da modalidade escolhida.';
+  }
+  const btn = document.getElementById('btnMasterCriar');
+  if (btn && !btn.disabled) {
+    btn.innerHTML = `<i data-lucide="plus-circle"></i> ${consultorio ? 'Criar Consultório e Liberar Acesso' : 'Criar Clínica e Liberar Acesso'}`;
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+}
+
 function configurarPainelMaster() {
   document.getElementById('btnMasterAtualizar')?.addEventListener('click', carregarDadosMaster);
+  document.getElementById('mCadModalidade')?.addEventListener('change', atualizarFormCriarMaster);
 
   document.getElementById('formMasterCriarClinica')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -2249,6 +2398,7 @@ function configurarPainelMaster() {
 
     try {
       const payload = {
+        modalidade: document.getElementById('mCadModalidade')?.value || 'clinica',
         nome_clinica: document.getElementById('mCadNomeClinica').value.trim(),
         cnpj: document.getElementById('mCadCnpj').value.trim(),
         telefone: document.getElementById('mCadTelefone').value.trim(),
@@ -2261,18 +2411,19 @@ function configurarPainelMaster() {
       };
 
       await DopinAPI.masterCriarClinica(payload);
+      const ehConsultorio = payload.modalidade === 'consultorio';
       alert(
-        `Clínica "${payload.nome_clinica}" criada com sucesso!\n\nLogin: ${payload.usuario}\nSenha provisória: ${payload.senha_provisoria}\n\nNo primeiro acesso, o proprietário deverá definir a senha definitiva.`
+        `${ehConsultorio ? 'Consultório' : 'Clínica'} "${payload.nome_clinica}" criado(a) com sucesso!\n\nLogin: ${payload.usuario}\nSenha provisória: ${payload.senha_provisoria}\n\n${ehConsultorio ? 'Na tela inicial, o profissional deve escolher "Consultório". ' : ''}No primeiro acesso, deverá definir a senha definitiva.`
       );
       e.target.reset();
+      atualizarFormCriarMaster();
       await carregarDadosMaster();
       ativarAba('master-assinaturas');
     } catch (err) {
       alert(`Erro ao criar clínica: ${err.message}`);
     } finally {
       btn.disabled = false;
-      btn.innerHTML = '<i data-lucide="plus-circle"></i> Criar Clínica e Liberar Acesso';
-      if (typeof lucide !== 'undefined') lucide.createIcons();
+      atualizarFormCriarMaster();
     }
   });
 
@@ -2304,7 +2455,9 @@ async function carregarDadosMaster() {
     const res = await DopinAPI.masterListarClinicas();
     window.db.masterClinicas = res.clinicas || [];
     window.db.masterPrecoBase = res.preco_base || null;
-    window.MasterPrecos?.atualizarBarra(res.preco_base);
+    window.db.masterPrecoBaseConsultorio = res.preco_base_consultorio || 89;
+    window.MasterPrecos?.atualizarBarra(res.preco_base, window.db.masterPrecoBaseConsultorio);
+    atualizarFormCriarMaster();
     renderizarPainelMaster();
     atualizarStatusNuvem('online', 'Master OK');
   } catch (err) {
@@ -2331,15 +2484,15 @@ function renderizarPainelMaster() {
 
             return `
             <tr>
-              <td><strong>${window.escapeHTML(c.nome)}</strong><br><small class="hint">${window.escapeHTML(c.email || c.telefone || '-')}</small></td>
+              <td><strong>${window.escapeHTML(c.nome)}</strong><br><span class="tag-modalidade ${c.modalidade === 'consultorio' ? 'consultorio' : ''}">${c.modalidade === 'consultorio' ? 'CONSULTÓRIO' : 'CLÍNICA'}</span><br><small class="hint">${window.escapeHTML(c.email || c.telefone || '-')}</small></td>
               <td>${window.escapeHTML(c.admin_nome || '-')}<br><small class="hint"><code>${window.escapeHTML(c.admin_usuario || '-')}</code></small></td>
               <td>${Number(c.total_usuarios || 0)} usuários • ${Number(c.total_pacientes || 0)} pacientes</td>
-              <td>
+              <td>${c.modalidade === 'consultorio' ? '<span class="hint">Consultório</span>' : `
                 <select onchange="masterAlterarAssinatura('${window.escapeHTML(c.id)}', '${window.escapeHTML(st)}', this.value)" style="padding:4px 6px; font-size:0.82rem;">
                   <option value="basico" ${c.plano === 'basico' ? 'selected' : ''}>Básico</option>
                   <option value="profissional" ${c.plano === 'profissional' ? 'selected' : ''}>Profissional</option>
                   <option value="premium" ${c.plano === 'premium' ? 'selected' : ''}>Premium</option>
-                </select>
+                </select>`}
               </td>
               <td><span class="status-tag ${badgeClass}">${window.escapeHTML(st.toUpperCase())}</span></td>
               <td>${rotuloCobrancaMaster(c)}</td>
@@ -2382,7 +2535,8 @@ function rotuloCobrancaMaster(c) {
   // Preço que a clínica paga: especial (desconto) ou cheio
   const hojeISO = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const especialAtivo = Number(c.assin_preco_especial) > 0 && (!c.assin_especial_ate || hojeISO <= c.assin_especial_ate);
-  const cheio = Number(c.assin_valor) > 0 ? Number(c.assin_valor) : Number(window.db?.masterPrecoBase || 0);
+  const baseMod = c.modalidade === 'consultorio' ? window.db?.masterPrecoBaseConsultorio : window.db?.masterPrecoBase;
+  const cheio = Number(c.assin_valor) > 0 ? Number(c.assin_valor) : Number(baseMod || 0);
   const moeda = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const preco = especialAtivo
     ? `<br><span class="preco-especial-tag">${moeda(c.assin_preco_especial)}/mês${c.assin_especial_ate ? ` até ${br(c.assin_especial_ate)}` : ''}</span>`

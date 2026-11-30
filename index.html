@@ -1693,6 +1693,15 @@
           <p class="hint" style="margin-bottom:14px;">
             Clínicas com status <strong>Suspensa</strong> têm o login bloqueado automaticamente para todos os usuários, mantendo todos os dados preservados.
           </p>
+          <div class="master-preco-base">
+            <div>
+              <span class="hint">Preço base do plano (mensal)</span>
+              <strong id="masterPrecoBase">—</strong>
+            </div>
+            <button type="button" id="btnMasterPrecoBase" class="btn btn-outline btn-sm">
+              <i data-lucide="pencil"></i> Editar preço base
+            </button>
+          </div>
           <div class="table-responsive">
             <table>
               <thead>
@@ -1930,6 +1939,59 @@
     </div>
   </div>
 
+  <!-- Modal: preço base do plano (Master) -->
+  <div id="modalPrecoBase" class="modal-backdrop hidden no-print">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="pbTitulo">
+      <h3 id="pbTitulo"><i data-lucide="tag"></i> Preço base do plano</h3>
+      <p class="hint">É o valor mensal cobrado das clínicas que não têm preço especial.</p>
+      <form id="formPrecoBase" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="form-group">
+          <label for="pbPreco">Novo preço mensal (R$)</label>
+          <input type="text" id="pbPreco" inputmode="decimal" placeholder="Ex.: 149,00" required />
+        </div>
+        <fieldset class="ck-fieldset">
+          <legend>Aplicar também às clínicas que já usam o sistema?</legend>
+          <label class="preco-opcao"><input type="radio" name="pbAplicar" value="nao" checked />
+            <span><strong>Não</strong> — só clínicas novas. As atuais continuam com o preço que já tinham.</span></label>
+          <label class="preco-opcao"><input type="radio" name="pbAplicar" value="sim" />
+            <span><strong>Sim</strong> — todas as clínicas pagantes passam a pagar o novo valor a partir da próxima cobrança (cortesias e preços especiais ativos não mudam).</span></label>
+        </fieldset>
+        <p id="pbMsg" class="hint hidden" role="status"></p>
+        <div class="modal-actions">
+          <button type="button" id="btnPbCancelar" class="btn btn-outline">Cancelar</button>
+          <button type="submit" id="btnPbSalvar" class="btn btn-primary">Salvar preço</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: preço especial / desconto de uma clínica (Master) -->
+  <div id="modalPrecoClinica" class="modal-backdrop hidden no-print">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="pcTitulo">
+      <h3 id="pcTitulo"><i data-lucide="badge-percent"></i> Preço especial</h3>
+      <p id="pcClinica" class="hint"></p>
+      <form id="formPrecoClinica" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="form-group">
+          <label for="pcPreco">Quanto esta clínica paga por mês (R$)</label>
+          <input type="text" id="pcPreco" inputmode="decimal" placeholder="Ex.: 99,00" required />
+        </div>
+        <fieldset class="ck-fieldset">
+          <legend>Por quanto tempo?</legend>
+          <label class="preco-opcao"><input type="radio" name="pcDuracao" value="sempre" checked />
+            <span><strong>Permanente</strong> — até você remover.</span></label>
+          <label class="preco-opcao"><input type="radio" name="pcDuracao" value="meses" />
+            <span><strong>Por</strong> <input type="number" id="pcMeses" min="1" max="36" value="3" class="pc-meses" aria-label="Quantidade de meses" /> <strong>mensalidades</strong> — depois volta ao preço cheio sozinho.</span></label>
+        </fieldset>
+        <p id="pcMsg" class="hint hidden" role="status"></p>
+        <div class="modal-actions">
+          <button type="button" id="btnPcRemover" class="btn btn-danger-outline hidden">Remover desconto</button>
+          <button type="button" id="btnPcCancelar" class="btn btn-outline">Cancelar</button>
+          <button type="submit" id="btnPcSalvar" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: criar nova senha master (aberto pelo link do e-mail) -->
   <div id="modalRedefinirMaster" class="modal-backdrop hidden no-print">
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="redefTitulo">
@@ -2094,6 +2156,7 @@
   <script src="agenda.js"></script>
   <script src="financeiro.js"></script>
   <script src="master-conta.js"></script>
+  <script src="master-precos.js"></script>
   <script src="script.js"></script>
   <script src="responsive.js"></script>
 </body>

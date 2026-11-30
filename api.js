@@ -65,6 +65,13 @@ const DopinAPI = {
   billingStatus() { return this.request('/billing/status'); },
   billingAssinar(payload) { return this.request('/billing/subscribe', { method: 'POST', body: payload }); },
   billingAtualizarCartao(payload) { return this.request('/billing/update-card', { method: 'POST', body: payload }); },
+  masterPlano() { return this.request('/master/plano'); },
+  masterAtualizarPlano(preco, aplicarAtuais) {
+    return this.request('/master/plano', { method: 'PUT', body: { preco, aplicarAtuais } });
+  },
+  masterPrecoClinica(clinicaId, dados) {
+    return this.request(`/master/clinicas/${encodeURIComponent(clinicaId)}/preco`, { method: 'PUT', body: dados });
+  },
   masterAlternarCortesia(clinicaId, isExempt) {
     return this.request('/admin/toggle-exempt', { method: 'POST', body: { clinica_id: clinicaId, is_exempt: isExempt } });
   },

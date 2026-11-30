@@ -3585,3 +3585,97 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
   padding: 6px;
 }
 .link-esqueci:hover { color: var(--petrol-800); }
+
+/* =====================================================================
+   ASSINATURA (ASAAS): BANNER, TELA DE BLOQUEIO, CHECKOUT E CARD
+   ===================================================================== */
+.banner-assinatura {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #eef6ff;
+  border: 1px solid #bfdbfe;
+  border-left: 5px solid var(--info);
+  color: #0c3a5e;
+  border-radius: 9px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.banner-assinatura.grave { background: var(--warning-bg); border-color: #fcd34d; border-left-color: var(--warning); color: #78350f; }
+.banner-assinatura-texto { flex: 1; min-width: 220px; }
+.banner-fechar { border: none; background: none; font-size: 1.4rem; line-height: 1; color: inherit; opacity: 0.6; cursor: pointer; padding: 0 4px; }
+.banner-fechar:hover { opacity: 1; }
+
+.bloqueio-assinatura {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: #0F2747;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+body.assinatura-bloqueada { overflow: hidden; }
+.bloqueio-caixa {
+  background: var(--white);
+  border-radius: 16px;
+  max-width: 460px;
+  width: 100%;
+  padding: 32px 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+}
+.bloqueio-caixa .dopin-logo { font-size: 44px; margin-bottom: 6px; }
+.bloqueio-caixa h2 { font-family: 'Plus Jakarta Sans', sans-serif; color: var(--petrol-800); font-size: 1.35rem; }
+.bloqueio-caixa p { color: var(--text-muted); line-height: 1.55; font-size: 0.95rem; }
+.bloqueio-acoes { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 6px; }
+.bloqueio-acoes .btn { justify-content: center; min-height: 44px; }
+
+.modal-box.modal-checkout { max-width: 520px; border-top: none; padding: 24px 26px; border-radius: 14px; }
+.ck-plano { display: flex; flex-direction: column; gap: 2px; background: var(--turquoise-50); border: 1px solid #99f6e4; border-radius: 10px; padding: 10px 14px; }
+.ck-plano strong { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.3rem; color: var(--petrol-800); }
+#formCheckout { display: flex; flex-direction: column; gap: 14px; }
+.ck-fieldset { border: none; display: flex; flex-direction: column; gap: 10px; }
+.ck-fieldset legend { font-weight: 700; font-size: 0.86rem; color: var(--petrol-800); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.3px; }
+.ck-fieldset input { width: 100%; }
+.ck-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ck-dias { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ck-dias label { position: relative; cursor: pointer; }
+.ck-dias input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ck-dias span {
+  display: block;
+  text-align: center;
+  padding: 10px 4px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-weight: 700;
+  color: var(--petrol-800);
+  background: var(--white);
+}
+.ck-dias input:checked + span { background: var(--petrol-800); border-color: var(--petrol-800); color: var(--white); }
+.ck-dias input:focus-visible + span { outline: 3px solid var(--turquoise-500); outline-offset: 2px; }
+.ck-seguranca { display: flex; gap: 8px; align-items: flex-start; font-size: 0.8rem; color: var(--text-muted); line-height: 1.45; }
+.ck-seguranca svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--turquoise-600); margin-top: 1px; }
+
+.assinatura-resumo { display: flex; flex-direction: column; gap: 12px; }
+.assin-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.assin-preco { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; color: var(--petrol-800); font-size: 1.15rem; }
+.assin-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 8px; }
+.assin-item { background: var(--bg-page); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px; display: flex; flex-direction: column; gap: 2px; }
+.assin-item span { font-size: 0.74rem; color: var(--text-muted); font-weight: 600; }
+.assin-item strong { color: var(--petrol-800); font-size: 0.95rem; }
+.assin-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 600px) {
+  .ck-linha { grid-template-columns: 1fr; }
+  .modal-box.modal-checkout { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .bloqueio-caixa { padding: 26px 18px; }
+}

@@ -61,6 +61,14 @@ const DopinAPI = {
   login(usuario, senha) { return this.request('/auth/login', { method: 'POST', body: { usuario, senha } }); },
   alterarSenha(payload) { return this.request('/auth/alterar-senha', { method: 'PUT', body: payload }); },
 
+  // Assinatura (Asaas)
+  billingStatus() { return this.request('/billing/status'); },
+  billingAssinar(payload) { return this.request('/billing/subscribe', { method: 'POST', body: payload }); },
+  billingAtualizarCartao(payload) { return this.request('/billing/update-card', { method: 'POST', body: payload }); },
+  masterAlternarCortesia(clinicaId, isExempt) {
+    return this.request('/admin/toggle-exempt', { method: 'POST', body: { clinica_id: clinicaId, is_exempt: isExempt } });
+  },
+
   // Dados Iniciais
   buscarDadosIniciais() { return this.request('/dados-iniciais'); },
 

@@ -216,6 +216,9 @@
     </nav>
 
     <main class="container">
+      <!-- Aviso da assinatura (período de teste / pagamento pendente) — preenchido pelo billing.js -->
+      <div id="bannerAssinatura" class="banner-assinatura hidden no-print" role="status"></div>
+
       <!-- Alerta de salários CLT (próximos do vencimento / atrasados) — só Administração -->
       <div id="alertaSalarios" class="alerta-salarios hidden no-print" role="status"></div>
 
@@ -1410,6 +1413,15 @@
           </button>
         </div>
 
+        <!-- Assinatura do DôPin (Asaas) -->
+        <div class="card" id="cardAssinatura">
+          <div class="card-header">
+            <h3><i data-lucide="credit-card"></i> Assinatura DôPin Saúde</h3>
+            <span class="hint">Plano único com acesso completo, cobrado mensalmente no cartão de crédito.</span>
+          </div>
+          <div id="assinaturaResumo" class="assinatura-resumo"><p class="hint">Carregando...</p></div>
+        </div>
+
         <!-- Dados da Clínica + Logo (R2) -->
         <div class="card clinic-profile-card">
           <div class="card-header">
@@ -1690,6 +1702,7 @@
                   <th>Uso (Usuários / Pacientes)</th>
                   <th>Plano</th>
                   <th>Status</th>
+                  <th>Cobrança (Asaas)</th>
                   <th>Ações</th>
                 </tr>
               </thead>
@@ -1794,6 +1807,106 @@
         <p id="obrigSenhaErro" class="error-text hidden"></p>
         <div class="modal-actions">
           <button type="submit" id="btnSalvarTrocaObrig" class="btn btn-primary">Salvar Nova Senha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tela cheia: acesso bloqueado pela assinatura (402) -->
+  <div id="telaBloqueioAssinatura" class="bloqueio-assinatura hidden no-print" role="alertdialog" aria-modal="true" aria-labelledby="bloqTitulo">
+    <div class="bloqueio-caixa">
+      <span class="dopin-logo" role="img" aria-label="DôPin Saúde">
+        <span class="dopin-logo__nome" aria-hidden="true">d<span class="dopin-logo__o">o<svg class="dopin-logo__acento" viewBox="0 0 40 22" fill="none" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18 L20 5 L35 18"/></svg></span>pin</span>
+        <span class="dopin-logo__sub" aria-hidden="true">saúde</span>
+      </span>
+      <h2 id="bloqTitulo">Acesso pausado</h2>
+      <p id="bloqMensagem"></p>
+      <p id="bloqSemPermissao" class="hint hidden">Peça à Administração da clínica para regularizar a assinatura. Assim que o pagamento for confirmado, o acesso volta para todos.</p>
+      <div class="bloqueio-acoes">
+        <button type="button" id="btnBloqRegularizar" class="btn btn-primary">Regularizar</button>
+        <button type="button" id="btnBloqSair" class="btn btn-outline">Sair</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: checkout da assinatura (assinar ou atualizar cartão) -->
+  <div id="modalCheckout" class="modal-backdrop hidden no-print">
+    <div class="modal-box modal-checkout" role="dialog" aria-modal="true" aria-labelledby="ckTitulo">
+      <div class="modal-agenda-head">
+        <h3 id="ckTitulo">Assinar o DôPin Saúde</h3>
+        <button type="button" id="ckFechar" class="modal-fechar" aria-label="Fechar">×</button>
+      </div>
+      <div class="ck-plano">
+        <strong id="ckPreco">R$ 149,00/mês</strong>
+        <span id="ckPlanoInfo" class="hint">Plano único · acesso completo · cartão de crédito</span>
+      </div>
+      <form id="formCheckout" autocomplete="on" novalidate>
+        <fieldset id="ckGrupoDia" class="ck-fieldset">
+          <legend>Dia de vencimento</legend>
+          <div class="ck-dias" role="radiogroup">
+            <label><input type="radio" name="ckDia" value="5" /> <span>Dia 5</span></label>
+            <label><input type="radio" name="ckDia" value="10" checked /> <span>Dia 10</span></label>
+            <label><input type="radio" name="ckDia" value="15" /> <span>Dia 15</span></label>
+            <label><input type="radio" name="ckDia" value="20" /> <span>Dia 20</span></label>
+          </div>
+          <small id="ckPrimeira" class="hint"></small>
+        </fieldset>
+
+        <fieldset class="ck-fieldset">
+          <legend>Cartão de crédito</legend>
+          <div class="form-group">
+            <label for="ckNumero">Número do cartão</label>
+            <input type="text" id="ckNumero" inputmode="numeric" autocomplete="cc-number" placeholder="0000 0000 0000 0000" maxlength="23" required />
+          </div>
+          <div class="form-group">
+            <label for="ckNomeCartao">Nome impresso no cartão</label>
+            <input type="text" id="ckNomeCartao" autocomplete="cc-name" placeholder="Como está no cartão" required />
+          </div>
+          <div class="ck-linha">
+            <div class="form-group">
+              <label for="ckValidade">Validade (MM/AA)</label>
+              <input type="text" id="ckValidade" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/AA" maxlength="5" required />
+            </div>
+            <div class="form-group">
+              <label for="ckCvv">CVV</label>
+              <input type="password" id="ckCvv" inputmode="numeric" autocomplete="cc-csc" placeholder="123" maxlength="4" required />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="ck-fieldset">
+          <legend>Titular do cartão</legend>
+          <div class="ck-linha">
+            <div class="form-group">
+              <label for="ckDoc">CPF ou CNPJ</label>
+              <input type="text" id="ckDoc" inputmode="numeric" placeholder="000.000.000-00" required />
+            </div>
+            <div class="form-group">
+              <label for="ckTelefone">Telefone (com DDD)</label>
+              <input type="text" id="ckTelefone" inputmode="tel" autocomplete="tel" placeholder="(85) 99999-9999" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="ckEmail">E-mail</label>
+            <input type="email" id="ckEmail" autocomplete="email" placeholder="financeiro@suaclinica.com.br" required />
+          </div>
+          <div class="ck-linha">
+            <div class="form-group">
+              <label for="ckCep">CEP</label>
+              <input type="text" id="ckCep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9" required />
+            </div>
+            <div class="form-group">
+              <label for="ckNumeroEnd">Número do endereço</label>
+              <input type="text" id="ckNumeroEnd" placeholder="Ex: 120" required />
+            </div>
+          </div>
+        </fieldset>
+
+        <p class="ck-seguranca"><i data-lucide="lock"></i> Os dados do cartão vão direto para o Asaas, nosso processador de pagamentos. O DôPin não guarda o número nem o CVV.</p>
+        <p id="ckMsg" class="error-text hidden" role="alert"></p>
+        <div class="modal-actions">
+          <button type="button" id="ckCancelar" class="btn btn-outline">Cancelar</button>
+          <button type="submit" id="ckConfirmar" class="btn btn-primary">Confirmar assinatura</button>
         </div>
       </form>
     </div>
@@ -1973,6 +2086,7 @@
   </div>
 
   <script src="api.js"></script>
+  <script src="billing.js"></script>
   <script src="medicamentos.js"></script>
   <script src="pdf-documentos.js"></script>
   <script src="documentos.js"></script>

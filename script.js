@@ -246,6 +246,11 @@ async function carregarDadosDaNuvem() {
   } catch (err) {
     console.error('Erro ao carregar dados da nuvem:', err);
     atualizarStatusNuvem('erro', 'Erro Nuvem');
+    if (err.status === 402) {
+      // Assinatura bloqueada: o billing.js já abriu a tela de regularização
+      atualizarStatusNuvem('erro', 'Assinatura');
+      return;
+    }
     if (String(err.message).includes('Sessão expirada') || String(err.message).includes('autorizada')) {
       encerrarSessao();
     } else {
@@ -715,6 +720,7 @@ async function iniciarSessao(dados, salvarNoStorage = false) {
 function encerrarSessao() {
   window.sessaoAtual = null;
   window.AgendaModule?.limpar();
+  window.BillingModule?.limpar();
   if (document.getElementById('mEditId')?.value) sairModoEdicaoMapa();
   window.clinicLogoDataUrl = null;
   abasDesbloqueadas = { geral: false, config: false };
@@ -2142,6 +2148,7 @@ function renderizarConfig() {
   document.getElementById('cfgComissaoVenda').value = window.db.config.percentualVenda ?? 5;
   aplicarLogoNaInterface();
   if (window.FinanceiroModule) window.FinanceiroModule.renderizarFuncionarios();
+  if (window.BillingModule) window.BillingModule.renderizarCard();
 
   document.getElementById('listaDentistas').innerHTML =
     window.db.config.dentistas
@@ -2333,11 +2340,14 @@ function renderizarPainelMaster() {
                 </select>
               </td>
               <td><span class="status-tag ${badgeClass}">${window.escapeHTML(st.toUpperCase())}</span></td>
-              <td class="item-actions">${btnToggle}</td>
+              <td>${rotuloCobrancaMaster(c)}</td>
+              <td class="item-actions">${btnToggle}
+                <button type="button" class="${Number(c.assin_isenta) === 1 ? 'btn-danger-sm' : 'btn-edit-sm'}" onclick="masterAlternarCortesia('${window.escapeHTML(c.id)}', ${Number(c.assin_isenta) === 1 ? 'false' : 'true'})">${Number(c.assin_isenta) === 1 ? 'Tirar cortesia' : 'Dar cortesia'}</button>
+              </td>
             </tr>`;
           })
           .join('')
-      : '<tr><td colspan="6">Nenhuma clínica cadastrada ainda.</td></tr>';
+      : '<tr><td colspan="7">Nenhuma clínica cadastrada ainda.</td></tr>';
   }
 
   // Select da aba Reset de Senha
@@ -2353,6 +2363,33 @@ function renderizarPainelMaster() {
         .join('');
   }
 }
+
+// Situação da cobrança recorrente (Asaas) de cada clínica no painel Master
+function rotuloCobrancaMaster(c) {
+  const br = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
+  if (Number(c.assin_isenta) === 1) return '<span class="status-tag realizado">CORTESIA</span>';
+  const mapa = {
+    TRIAL: ['andamento', 'TESTE', c.assin_trial_ate ? `até ${br(c.assin_trial_ate)}` : ''],
+    ACTIVE: ['realizado', 'EM DIA', c.assin_proxima ? `próx. ${br(c.assin_proxima)}${c.assin_cartao_final ? ` • final ${c.assin_cartao_final}` : ''}` : ''],
+    OVERDUE_GRACE: ['pendente', 'CARÊNCIA', c.assin_carencia_ate ? `até ${br(c.assin_carencia_ate)}` : ''],
+    SUSPENDED: ['cadastro-pendente', 'BLOQUEADA', c.assin_motivo ? String(c.assin_motivo).replace(/_/g, ' ') : '']
+  };
+  const [classe, rotulo, extra] = mapa[c.assin_status] || ['andamento', 'TESTE', ''];
+  return `<span class="status-tag ${classe}">${rotulo}</span>${extra ? `<br><small class="hint">${window.escapeHTML(extra)}</small>` : ''}`;
+}
+
+window.masterAlternarCortesia = async function (clinicaId, darCortesia) {
+  const msg = darCortesia
+    ? 'Dar CORTESIA VITALÍCIA para esta clínica? Ela usa o sistema de graça, sem cobrança nem bloqueio.'
+    : 'Tirar a cortesia desta clínica? Sem assinatura cadastrada, ela recebe um novo período de teste e depois precisa assinar.';
+  if (!confirm(msg)) return;
+  try {
+    await DopinAPI.masterAlternarCortesia(clinicaId, darCortesia);
+    await carregarDadosMaster();
+  } catch (err) {
+    alert(`Erro ao alterar a cortesia: ${err.message}`);
+  }
+};
 
 window.masterAlterarAssinatura = async function (clinicaId, status_assinatura, plano) {
   try {

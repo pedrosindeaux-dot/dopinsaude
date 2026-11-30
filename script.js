@@ -2346,6 +2346,7 @@ function renderizarPainelMaster() {
               <td class="item-actions">${btnToggle}
                 ${Number(c.assin_isenta) === 1 ? '' : `<button type="button" class="btn-edit-sm" onclick="masterAbrirPreco('${window.escapeHTML(c.id)}')">Preço</button>`}
                 <button type="button" class="${Number(c.assin_isenta) === 1 ? 'btn-danger-sm' : 'btn-edit-sm'}" onclick="masterAlternarCortesia('${window.escapeHTML(c.id)}', ${Number(c.assin_isenta) === 1 ? 'false' : 'true'})">${Number(c.assin_isenta) === 1 ? 'Tirar cortesia' : 'Dar cortesia'}</button>
+                <button type="button" class="btn-danger-sm" title="Excluir clínica" onclick="masterAbrirExclusao('${window.escapeHTML(c.id)}')">Excluir</button>
               </td>
             </tr>`;
           })

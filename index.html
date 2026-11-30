@@ -1992,6 +1992,30 @@
     </div>
   </div>
 
+  <!-- Modal: excluir clínica definitivamente (Master) -->
+  <div id="modalExcluirClinica" class="modal-backdrop hidden no-print">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="exTitulo">
+      <h3 id="exTitulo" class="texto-perigo"><i data-lucide="trash-2"></i> Excluir clínica</h3>
+      <div class="aviso-exclusao">
+        <strong>Esta ação não pode ser desfeita.</strong>
+        <span>Serão apagados para sempre: usuários, pacientes, prontuários, agenda, caixa, saídas, funcionários, documentos e a logo de <strong id="exNome"></strong>.</span>
+        <span id="exAsaas" class="hidden">A assinatura dela no Asaas será cancelada.</span>
+      </div>
+      <p id="exResumo" class="hint"></p>
+      <form id="formExcluirClinica" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="form-group">
+          <label for="exConfirmacao">Para confirmar, digite o nome da clínica:</label>
+          <input type="text" id="exConfirmacao" autocomplete="off" spellcheck="false" required />
+        </div>
+        <p id="exMsg" class="error-text hidden" role="alert"></p>
+        <div class="modal-actions">
+          <button type="button" id="btnExCancelar" class="btn btn-outline">Cancelar</button>
+          <button type="submit" id="btnExConfirmar" class="btn btn-perigo" disabled>Excluir definitivamente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: criar nova senha master (aberto pelo link do e-mail) -->
   <div id="modalRedefinirMaster" class="modal-backdrop hidden no-print">
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="redefTitulo">
@@ -2157,6 +2181,7 @@
   <script src="financeiro.js"></script>
   <script src="master-conta.js"></script>
   <script src="master-precos.js"></script>
+  <script src="master-excluir.js"></script>
   <script src="script.js"></script>
   <script src="responsive.js"></script>
 </body>

@@ -3695,3 +3695,12 @@ body.assinatura-bloqueada { overflow: hidden; }
 .preco-especial-tag { display: inline-block; margin-top: 3px; font-size: 0.74rem; font-weight: 700; color: var(--petrol-800);
   background: var(--turquoise-100); border-radius: 5px; padding: 1px 6px; }
 @media (max-width: 600px) { .btn-danger-outline { margin-right: 0; } }
+
+/* ===== Master: excluir clínica ===== */
+.texto-perigo, .modal-box h3.texto-perigo { color: var(--danger); }
+.aviso-exclusao { display: flex; flex-direction: column; gap: 6px; background: var(--danger-bg); border: 1px solid var(--danger);
+  border-radius: 8px; padding: 12px 14px; font-size: 0.88rem; line-height: 1.45; color: var(--text-main, #1f2937); }
+.aviso-exclusao > strong:first-child { color: var(--danger); }
+.btn-perigo { background: var(--danger); color: #fff; border: 1px solid var(--danger); }
+.btn-perigo:hover:not(:disabled) { filter: brightness(0.92); }
+.btn-perigo:disabled { opacity: 0.45; cursor: not-allowed; }

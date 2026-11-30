@@ -3679,3 +3679,19 @@ body.assinatura-bloqueada { overflow: hidden; }
   .modal-box.modal-checkout { padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
   .bloqueio-caixa { padding: 26px 18px; }
 }
+
+/* ===== Master: preço base e preço especial por clínica ===== */
+.master-preco-base { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  background: var(--bg-page); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+.master-preco-base > div { display: flex; flex-direction: column; gap: 2px; }
+.master-preco-base strong { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1.2rem; font-weight: 800; color: var(--petrol-800); }
+.preco-opcao { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+  cursor: pointer; font-size: 0.88rem; line-height: 1.45; font-weight: 400; }
+.preco-opcao:has(> input:checked) { border-color: var(--petrol-800); background: var(--bg-page); }
+.ck-fieldset .preco-opcao > input[type="radio"] { width: auto; margin-top: 3px; flex-shrink: 0; accent-color: var(--petrol-800); }
+.ck-fieldset input.pc-meses { width: 64px; padding: 3px 6px; display: inline-block; margin: 0 4px; }
+.btn-danger-outline { background: transparent; color: var(--danger); border: 1px solid var(--danger); margin-right: auto; }
+.btn-danger-outline:hover { background: var(--danger-bg); }
+.preco-especial-tag { display: inline-block; margin-top: 3px; font-size: 0.74rem; font-weight: 700; color: var(--petrol-800);
+  background: var(--turquoise-100); border-radius: 5px; padding: 1px 6px; }
+@media (max-width: 600px) { .btn-danger-outline { margin-right: 0; } }

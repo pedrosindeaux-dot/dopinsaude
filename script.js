@@ -2303,6 +2303,8 @@ async function carregarDadosMaster() {
   try {
     const res = await DopinAPI.masterListarClinicas();
     window.db.masterClinicas = res.clinicas || [];
+    window.db.masterPrecoBase = res.preco_base || null;
+    window.MasterPrecos?.atualizarBarra(res.preco_base);
     renderizarPainelMaster();
     atualizarStatusNuvem('online', 'Master OK');
   } catch (err) {
@@ -2342,6 +2344,7 @@ function renderizarPainelMaster() {
               <td><span class="status-tag ${badgeClass}">${window.escapeHTML(st.toUpperCase())}</span></td>
               <td>${rotuloCobrancaMaster(c)}</td>
               <td class="item-actions">${btnToggle}
+                ${Number(c.assin_isenta) === 1 ? '' : `<button type="button" class="btn-edit-sm" onclick="masterAbrirPreco('${window.escapeHTML(c.id)}')">Preço</button>`}
                 <button type="button" class="${Number(c.assin_isenta) === 1 ? 'btn-danger-sm' : 'btn-edit-sm'}" onclick="masterAlternarCortesia('${window.escapeHTML(c.id)}', ${Number(c.assin_isenta) === 1 ? 'false' : 'true'})">${Number(c.assin_isenta) === 1 ? 'Tirar cortesia' : 'Dar cortesia'}</button>
               </td>
             </tr>`;
@@ -2375,7 +2378,15 @@ function rotuloCobrancaMaster(c) {
     SUSPENDED: ['cadastro-pendente', 'BLOQUEADA', c.assin_motivo ? String(c.assin_motivo).replace(/_/g, ' ') : '']
   };
   const [classe, rotulo, extra] = mapa[c.assin_status] || ['andamento', 'TESTE', ''];
-  return `<span class="status-tag ${classe}">${rotulo}</span>${extra ? `<br><small class="hint">${window.escapeHTML(extra)}</small>` : ''}`;
+  // Preço que a clínica paga: especial (desconto) ou cheio
+  const hojeISO = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const especialAtivo = Number(c.assin_preco_especial) > 0 && (!c.assin_especial_ate || hojeISO <= c.assin_especial_ate);
+  const cheio = Number(c.assin_valor) > 0 ? Number(c.assin_valor) : Number(window.db?.masterPrecoBase || 0);
+  const moeda = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const preco = especialAtivo
+    ? `<br><span class="preco-especial-tag">${moeda(c.assin_preco_especial)}/mês${c.assin_especial_ate ? ` até ${br(c.assin_especial_ate)}` : ''}</span>`
+    : cheio > 0 ? `<br><small class="hint">${moeda(cheio)}/mês</small>` : '';
+  return `<span class="status-tag ${classe}">${rotulo}</span>${extra ? `<br><small class="hint">${window.escapeHTML(extra)}</small>` : ''}${preco}`;
 }
 
 window.masterAlternarCortesia = async function (clinicaId, darCortesia) {

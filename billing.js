@@ -257,6 +257,7 @@
         ${s.isento ? linha('Situação', 'Sem cobrança — uso gratuito') : ''}
         ${!s.isento && s.status === 'TRIAL' ? linha('Teste gratuito até', dataBR(s.trial_ends_at)) : ''}
         ${!s.isento && s.status === 'OVERDUE_GRACE' ? linha('Acesso liberado até', dataHoraBR(s.grace_period_ends_at)) : ''}
+        ${!s.isento && s.tem_preco_especial ? linha('Preço especial', s.preco_especial_ate ? `até ${dataBR(s.preco_especial_ate)} · depois ${brl(s.valor_cheio)}/mês` : 'Desconto aplicado') : ''}
         ${!s.isento && s.billing_day ? linha('Vencimento', `Todo dia ${s.billing_day}`) : ''}
         ${!s.isento && s.proxima_cobranca ? linha('Próxima cobrança', dataBR(s.proxima_cobranca)) : ''}
         ${!s.isento && s.cartao_final ? linha('Cartão', `${window.escapeHTML(s.cartao_bandeira || 'Cartão')} final ${window.escapeHTML(s.cartao_final)}`) : ''}

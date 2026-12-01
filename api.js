@@ -69,6 +69,7 @@ const DopinAPI = {
     return this.request(`/master/clinicas/${encodeURIComponent(clinicaId)}`, { method: 'DELETE', body: { confirmacao } });
   },
   masterPlano() { return this.request('/master/plano'); },
+  masterVerificarAsaas() { return this.request('/master/asaas/verificar', { method: 'POST', body: {} }); },
   masterAtualizarPlano(preco, aplicarAtuais, modalidade = 'clinica') {
     return this.request('/master/plano', { method: 'PUT', body: { preco, aplicarAtuais, modalidade } });
   },

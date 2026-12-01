@@ -1,5 +1,5 @@
 // ==================== MÓDULO FINANCEIRO (DÔPIN SAÚDE) ====================
-// 1) Gaveta com saldo acumulado dia a dia (abertura / suprimento / sangria)
+// 1) Gaveta: saldo em dinheiro acumulado dia a dia, mês após mês
 // 2) Fechamento por período (data inicial e final) — consulta agregada no Worker/D1
 // 3) Funcionários CLT: cadastro, pagamento de salário (vira Saída) e alertas de vencimento
 (function () {
@@ -10,7 +10,6 @@
   const hoje = () => window.db.dataServidor || window.hojeISO();
   const isAdmin = () => window.sessaoAtual?.perfil === 'Administração';
   const FORMAS = ['Dinheiro', 'Pix', 'Transferência'];
-  const ROTULO_MOV = { abertura: 'Abertura (contagem)', suprimento: 'Suprimento', sangria: 'Sangria' };
 
   // ==================== 1. GAVETA — SALDO ACUMULADO ====================
   // Recalculado a partir dos lançamentos (nada de saldo gravado), em ordem de data:
@@ -62,6 +61,7 @@
     return { ...vazio, abertura: saldo, saldoFinal: saldo, aberturaContada: false, desde: datas[inicio] || null };
   }
 
+  // Só o número no card "Saldo em Gaveta (Dinheiro)": soma de todos os dias até a data escolhida
   function renderizarGaveta(dataRef) {
     const g = calcularGaveta(dataRef);
     const elSaldo = document.getElementById('cxGaveta');
@@ -69,82 +69,7 @@
     elSaldo.textContent = brl(g.saldoFinal);
     elSaldo.classList.toggle('text-danger', g.saldoFinal < 0);
     const detalhe = document.getElementById('cxGavetaDetalhe');
-    if (detalhe) detalhe.textContent = `Abertura ${brl(g.abertura)} • acumulado dia a dia`;
-
-    const item = (rotulo, valor, sinal = '', classe = '') =>
-      `<div class="gaveta-item ${classe}"><span>${rotulo}</span><strong>${sinal}${brl(valor)}</strong></div>`;
-    const resumo = document.getElementById('gavetaResumo');
-    if (resumo) {
-      resumo.innerHTML = `
-        ${item(g.aberturaContada ? 'Abertura (contada)' : 'Abertura (saldo do dia anterior)', g.abertura)}
-        ${item('Dinheiro recebido', g.entradas, '+ ', 'entrada')}
-        ${item('Suprimentos', g.suprimentos, '+ ', 'entrada')}
-        ${item('Sangrias', g.sangrias, '− ', 'saida')}
-        ${item('Saídas pela gaveta', g.saidas, '− ', 'saida')}
-        ${item('Saldo final do dia', g.saldoFinal, '', `total ${g.saldoFinal < 0 ? 'negativo' : ''}`)}
-        ${g.desde ? `<small class="hint gaveta-desde">Acumulando desde ${dataBR(g.desde)}.</small>` : ''}`;
-    }
-
-    const lista = document.getElementById('gavetaMovimentosLista');
-    if (lista) {
-      lista.innerHTML = g.movimentos
-        .map((m) => `
-          <li>
-            <div><strong>${esc(ROTULO_MOV[m.tipo] || m.tipo)}:</strong> ${m.tipo === 'sangria' ? '− ' : m.tipo === 'suprimento' ? '+ ' : ''}${brl(m.valor)}
-              ${m.descricao ? `<br><small class="hint">${esc(m.descricao)}</small>` : ''}</div>
-            ${isAdmin() ? `<button type="button" class="btn-danger-sm" onclick="FinanceiroModule.excluirMovimento('${esc(m.id)}')">Excluir</button>` : ''}
-          </li>`)
-        .join('');
-      lista.classList.toggle('hidden', g.movimentos.length === 0);
-    }
-  }
-
-  async function registrarMovimento(evento) {
-    evento.preventDefault();
-    const tipo = document.getElementById('gavTipo').value;
-    const valor = Math.round((Number(document.getElementById('gavValor').value) || 0) * 100) / 100;
-    const descricao = document.getElementById('gavDescricao').value.trim();
-    if (valor < 0 || (tipo !== 'abertura' && valor <= 0)) {
-      alert('Informe um valor válido.');
-      return;
-    }
-    const data = document.getElementById('dataAtiva')?.value || hoje();
-    if (tipo === 'abertura' && !confirm(`Registrar a contagem da gaveta em ${dataBR(data)} como ${brl(valor)}?\nO saldo deste dia em diante passa a partir desse valor.`)) return;
-    const botao = evento.submitter;
-    if (botao) botao.disabled = true;
-    try {
-      await DopinAPI.criarMovimentoCaixa({ data, tipo, valor, descricao });
-      evento.target.reset();
-      atualizarHintTipo();
-      await carregarDadosDaNuvem();
-    } catch (err) {
-      alert(`Erro ao registrar movimento: ${err.message}`);
-    } finally {
-      if (botao) botao.disabled = false;
-    }
-  }
-
-  async function excluirMovimento(id) {
-    if (!confirm('Excluir este movimento da gaveta? O saldo dos dias seguintes será recalculado.')) return;
-    try {
-      await DopinAPI.excluirMovimentoCaixa(id);
-      await carregarDadosDaNuvem();
-    } catch (err) {
-      alert(`Erro ao excluir movimento: ${err.message}`);
-    }
-  }
-
-  function atualizarHintTipo() {
-    const hint = document.getElementById('gavTipoHint');
-    const tipo = document.getElementById('gavTipo')?.value;
-    if (!hint) return;
-    const textos = {
-      sangria: 'Sangria: dinheiro retirado da gaveta (ex.: depósito no banco).',
-      suprimento: 'Suprimento: dinheiro colocado na gaveta (ex.: troco).',
-      abertura: 'Abertura: valor contado na gaveta no início do dia. Use para corrigir diferenças — o saldo passa a partir dele.'
-    };
-    hint.textContent = textos[tipo] || '';
-    hint.classList.remove('hidden');
+    if (detalhe) detalhe.textContent = g.desde ? `Acumulado desde ${dataBR(g.desde)}` : 'Acumulado dia a dia';
   }
 
   // ==================== 2. FECHAMENTO POR PERÍODO ====================
@@ -646,8 +571,6 @@
 
   // ==================== INICIALIZAÇÃO / PERFIL ====================
   function init() {
-    document.getElementById('formMovimentoGaveta')?.addEventListener('submit', registrarMovimento);
-    document.getElementById('gavTipo')?.addEventListener('change', atualizarHintTipo);
     document.querySelectorAll('.caixa-modo-btn').forEach((b) => b.addEventListener('click', () => alternarModoCaixa(b.dataset.modo)));
     document.getElementById('formFechamento')?.addEventListener('submit', gerarFechamento);
     document.querySelectorAll('.periodo-atalhos [data-atalho]').forEach((b) =>
@@ -664,11 +587,10 @@
     });
   }
 
-  // Fechamento por período e movimentos da gaveta: somente Administração (o Worker também bloqueia)
+  // Fechamento por período: somente Administração (o Worker também bloqueia)
   function aplicarPerfil(perfil) {
     const admin = perfil === 'Administração';
     document.getElementById('caixaModoWrap')?.classList.toggle('hidden', !admin);
-    document.getElementById('formMovimentoGaveta')?.classList.toggle('hidden', !admin);
     if (!admin) alternarModoCaixa('dia');
     ultimoFechamento = null;
     const conteudo = document.getElementById('fechamentoConteudo');
@@ -687,7 +609,6 @@
     aplicarPerfil,
     calcularGaveta,
     renderizarGaveta,
-    excluirMovimento,
     renderizarFuncionarios,
     renderizarAlertasSalarios,
     editarFuncionario,

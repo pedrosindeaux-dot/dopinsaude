@@ -589,6 +589,79 @@
       </div>`;
   }
 
+  // ---------- Orçamento do paciente (entregue impresso ou em PDF) ----------
+  function montarCorpoOrcamento(c) {
+    const esc = (v) => window.escapeHTML(v ?? '');
+    const brl = (v) => window.fmtBRL(v);
+    const itens = c.itens || [];
+    const pagamentos = c.pagamentos || [];
+    const t = c.totais || {};
+    const linhas = itens.length
+      ? itens.map((it, i) => `
+          <tr>
+            <td class="orc-num">${i + 1}</td>
+            <td>${esc(it.dente)}</td>
+            <td>${esc(it.descricao)}</td>
+            <td><span class="orc-sit orc-sit-${esc(it.classe)}">${esc(it.situacao)}</span></td>
+            <td class="orc-valor">${brl(it.valor)}</td>
+          </tr>`).join('')
+      : '<tr><td colspan="5">Nenhum procedimento no orçamento.</td></tr>';
+    const tabelaPag = pagamentos.length
+      ? `
+        <h4 class="orc-subtitulo">Pagamentos já feitos</h4>
+        <table class="orc-tabela orc-tabela-pag">
+          <thead><tr><th>Data</th><th>Forma</th><th class="orc-valor">Valor</th></tr></thead>
+          <tbody>${pagamentos.map((p) => `
+            <tr><td>${fmtDataBR(p.data)}</td><td>${esc(p.forma)}</td><td class="orc-valor">${brl(p.valor)}</td></tr>`).join('')}
+          </tbody>
+        </table>`
+      : '';
+    return `
+      <div class="page-sheet orc-sheet">
+        ${montarCabecalhoHTML(c.cabecalho || dadosCabecalhoPadrao())}
+        <div class="doc-title-bar"><h3>ORÇAMENTO DO TRATAMENTO</h3></div>
+        <div class="pac-box">
+          <strong>Paciente:</strong> ${esc(c.paciente?.nome)}
+          ${c.paciente?.cpf ? ` &nbsp;|&nbsp; <strong>CPF:</strong> ${esc(c.paciente.cpf)}` : ''}
+          <br><strong>Data:</strong> ${fmtDataBR(c.data)}
+        </div>
+
+        <h4 class="orc-subtitulo">O que será feito</h4>
+        <table class="orc-tabela">
+          <thead><tr><th class="orc-num">Nº</th><th>Dente</th><th>Procedimento</th><th>Situação</th><th class="orc-valor">Valor</th></tr></thead>
+          <tbody>${linhas}</tbody>
+          <tfoot><tr><td colspan="4">Valor total do tratamento</td><td class="orc-valor">${brl(t.orcado)}</td></tr></tfoot>
+        </table>
+
+        <div class="orc-resumo">
+          <div><span>Valor total</span><strong>${brl(t.orcado)}</strong></div>
+          <div><span>Já pago</span><strong>${brl(t.pago)}</strong></div>
+          <div class="orc-falta"><span>Falta pagar</span><strong>${brl(t.falta)}</strong></div>
+        </div>
+
+        ${tabelaPag}
+
+        <p class="orc-nota">Este orçamento é válido por ${esc(c.validadeDias || 30)} dias a partir da data acima. Os valores podem ser revistos se o planejamento do tratamento mudar.</p>
+
+        <div class="doc-footer orc-assinaturas">
+          <div class="sig-box">
+            <div class="sig-line"></div>
+            <strong>${esc(c.profissional?.nome)}</strong><br>
+            <span>${esc(c.profissional?.cro || 'Profissional responsável')}</span>
+          </div>
+          <div class="sig-box">
+            <div class="sig-line"></div>
+            <strong>${esc(c.paciente?.nome)}</strong><br>
+            <span>Paciente ou responsável</span>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function imprimirOrcamento(conteudo) {
+    imprimirDocumento('orcamento', { ...conteudo, cabecalho: conteudo.cabecalho || dadosCabecalhoPadrao() });
+  }
+
   function imprimirDocumento(tipo, conteudo) {
     let htmlCorpo = '';
 
@@ -618,6 +691,8 @@
         </div>`;
     } else if (tipo === 'receita_comum') {
       htmlCorpo = montarCorpoReceita(conteudo, '');
+    } else if (tipo === 'orcamento') {
+      htmlCorpo = montarCorpoOrcamento(conteudo);
     } else if (tipo === 'receita_especial') {
       htmlCorpo = `
         <div class="landscape-two-cols">
@@ -794,7 +869,8 @@
       atestado: 'Atestado',
       declaracao: 'Declaração',
       receita_comum: 'Receita',
-      receita_especial: 'Receita Controle Especial'
+      receita_especial: 'Receita Controle Especial',
+      orcamento: 'Orçamento'
     };
     const nomeArquivo = `${nomesTipo[tipo] || 'Documento'} - ${conteudo.paciente?.nome || ''} - ${fmtDataBR(conteudo.data).replace(/\//g, '-')}`;
     ov.querySelector('.doc-preview-nome').textContent = nomeArquivo;
@@ -869,6 +945,8 @@
     atualizarSelectMedicamentos,
     removerItemReceita,
     reimprimir,
-    fecharVisualizacao
+    fecharVisualizacao,
+    imprimirOrcamento,
+    dadosCabecalhoPadrao
   };
 })();

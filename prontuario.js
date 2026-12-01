@@ -259,6 +259,7 @@
     document.querySelectorAll('.input-cpf').forEach(aplicarMascaraCPF);
     configurarFiltrosPacientes();
     document.getElementById('btnWhatsappPront')?.addEventListener('click', abrirWhatsApp);
+    document.getElementById('btnImprimirOrcamento')?.addEventListener('click', imprimirOrcamentoPaciente);
 
     // Cadastro / Edição de Paciente + Anamnese
     document.getElementById('formPaciente')?.addEventListener('submit', async (e) => {
@@ -1013,6 +1014,63 @@
     }
   }
 
+  // Orçamento para entregar ao paciente (impresso ou PDF), em linguagem simples
+  function imprimirOrcamentoPaciente() {
+    const pac = getPacienteAtual();
+    if (!pac) return;
+    if (!procedimentosAtuais.length) {
+      alert('Este paciente ainda não tem procedimentos no orçamento.');
+      return;
+    }
+    if (!window.DocumentosModule?.imprimirOrcamento) {
+      alert('Módulo de documentos não carregado. Recarregue a página.');
+      return;
+    }
+    const SITUACAO = {
+      Realizado: { situacao: 'Concluído', classe: 'concluido' },
+      'Em andamento': { situacao: 'Em andamento', classe: 'andamento' }
+    };
+    const itens = [...procedimentosAtuais]
+      .sort((a, b) => {
+        const da = a.dente_fdi ? Number(a.dente_fdi) : Infinity;
+        const dbn = b.dente_fdi ? Number(b.dente_fdi) : Infinity;
+        return da - dbn;
+      })
+      .map((p) => ({
+        dente: p.dente_fdi ? String(p.dente_fdi) : 'Geral',
+        descricao: p.descricao || '',
+        valor: Number(p.valor) || 0,
+        ...(SITUACAO[p.status] || { situacao: 'A fazer', classe: 'afazer' })
+      }));
+    const pagamentos = [...pagamentosAtuais]
+      .sort((a, b) => String(a.data_pagamento || '').localeCompare(String(b.data_pagamento || '')))
+      .map((p) => ({ data: p.data_pagamento, forma: p.forma_pagamento || '-', valor: Number(p.valor) || 0 }));
+    const orcado = itens.reduce((s, i) => s + i.valor, 0);
+    const pago = pagamentos.reduce((s, p) => s + p.valor, 0);
+
+    const cab = window.DocumentosModule.dadosCabecalhoPadrao();
+    const sessao = window.sessaoAtual || {};
+    let profissional;
+    if (sessao.modalidade === 'consultorio') {
+      profissional = { nome: cab.profissionalNome, cro: cab.clinicaCro || 'Profissional responsável' };
+    } else if (sessao.perfil === 'Profissional') {
+      profissional = { nome: sessao.usuario || '', cro: 'Profissional responsável' };
+    } else {
+      profissional = { nome: cab.clinicaNome, cro: cab.clinicaCro ? `CRO: ${cab.clinicaCro}` : 'Responsável pela clínica' };
+    }
+
+    window.DocumentosModule.imprimirOrcamento({
+      cabecalho: cab,
+      paciente: { nome: pac.nome || '', cpf: pac.cpf || '' },
+      data: window.hojeISO(),
+      itens,
+      pagamentos,
+      totais: { orcado, pago, falta: Math.max(0, orcado - pago) },
+      profissional,
+      validadeDias: 30
+    });
+  }
+
   function abrirModalUtilizar(procId) {
     const proc = procedimentosAtuais.find((p) => p.id === procId);
     if (!proc) return;
@@ -1161,6 +1219,7 @@
     salvarProcedimentoAdicional,
     excluirProcedimento,
     abrirModalUtilizar,
+    imprimirOrcamentoPaciente,
     excluirPagamentoPaciente,
     editarEvolucao,
     excluirEvolucao,

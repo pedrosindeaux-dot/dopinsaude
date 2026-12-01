@@ -410,6 +410,140 @@
     }
   }
 
+  // ---------- Orçamento do paciente ----------
+  function brl(v) {
+    const num = Number(v) || 0;
+    return 'R$ ' + num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function montarOrcamento(doc, c) {
+    const m = 50;
+    const x = m, w = doc.W - 2 * m;
+    const BRANCO = [1, 1, 1];
+    const COR_SIT = { concluido: COR.turquesa, andamento: [0.706, 0.325, 0.035], afazer: COR.cinza };
+    const f = criarFluxo(doc, x, w, m, doc.H - m);
+    f.y = cabecalho(doc, 0, x, m, w, c.cabecalho || {}, 1);
+    tituloCentral(f, 'ORÇAMENTO DO TRATAMENTO', 13);
+    f.y += 14;
+
+    // Paciente
+    const tp = 10;
+    const linhasPac = quebrarRuns(
+      [{ t: 'Paciente: ', b: true }, { t: c.paciente?.nome || '' },
+       ...(c.paciente?.cpf ? [{ t: '  |  ' }, { t: 'CPF: ', b: true }, { t: c.paciente.cpf }] : []),
+       { t: '\n' }, { t: 'Data: ', b: true }, { t: fmtData(c.data) }],
+      tp, w - 20
+    );
+    const hp = linhasPac.length * tp * 1.45 + 12;
+    retangulo(doc, f.pi, x, f.y, w, hp, { preenchimento: COR.fundo, contorno: COR.borda });
+    let yp = f.y + 6;
+    for (const l of linhasPac) { yp += tp * 1.45; desenharLinhaRuns(doc, f.pi, x + 10, yp - tp * 0.35, l, tp); }
+    f.y += hp + 16;
+
+    const subtitulo = (str) => {
+      garantir(f, 40);
+      f.y += 12;
+      texto(doc, f.pi, x, f.y, str, 11, true, COR.petroleo);
+      f.y += 8;
+    };
+
+    // Tabela de procedimentos
+    subtitulo('O que será feito');
+    const tt = 9.5, pad = 6;
+    const cols = [
+      { k: 'num', w: 26, t: 'Nº', al: 'center' },
+      { k: 'dente', w: 52, t: 'Dente' },
+      { k: 'descricao', w: 0, t: 'Procedimento' },
+      { k: 'situacao', w: 86, t: 'Situação' },
+      { k: 'valor', w: 82, t: 'Valor', al: 'right' }
+    ];
+    cols[2].w = w - cols.reduce((s, col) => s + col.w, 0);
+    const cabecalhoTabela = (colunas) => {
+      const h = tt * 1.4 + 2 * pad;
+      retangulo(doc, f.pi, x, f.y, w, h, { preenchimento: COR.petroleo });
+      let cx = x;
+      colunas.forEach((col) => {
+        desenharLinhaRuns(doc, f.pi, cx + pad, f.y + pad + tt, [{ t: col.t, b: true }], tt, BRANCO, col.al || 'left', col.w - 2 * pad);
+        cx += col.w;
+      });
+      f.y += h;
+    };
+    const desenharTabela = (colunas, linhas, comZebra = true) => {
+      garantir(f, 3 * (tt * 1.4 + 2 * pad));
+      cabecalhoTabela(colunas);
+      linhas.forEach((row, i) => {
+        const quebras = colunas.map((col) => quebrar(String(row[col.k] ?? ''), tt, col.w - 2 * pad, col.k === 'valor'));
+        const nl = Math.max(1, ...quebras.map((q) => q.length));
+        const h = nl * tt * 1.35 + 2 * pad;
+        if (f.y + h > f.base) { f.pi += 1; f.y = f.topo; cabecalhoTabela(colunas); }
+        if (comZebra && i % 2 === 1) retangulo(doc, f.pi, x, f.y, w, h, { preenchimento: COR.fundo });
+        let cx = x;
+        colunas.forEach((col, k) => {
+          const corTxt = col.k === 'situacao' ? (COR_SIT[row.classe] || COR.cinza) : COR.texto;
+          const negrito = col.k === 'situacao' || col.k === 'valor';
+          quebras[k].forEach((l, j) => {
+            const runs = l.map((r) => ({ t: r.t, b: negrito }));
+            desenharLinhaRuns(doc, f.pi, cx + pad, f.y + pad + tt + j * tt * 1.35, runs, tt, corTxt, col.al || 'left', col.w - 2 * pad);
+          });
+          cx += col.w;
+        });
+        f.y += h;
+        linha(doc, f.pi, x, f.y, x + w, f.y, 0.6, COR.borda);
+      });
+    };
+    const itens = (c.itens || []).map((it, i) => ({ ...it, num: String(i + 1), valor: brl(it.valor) }));
+    desenharTabela(cols, itens);
+    const t = c.totais || {};
+    garantir(f, 26);
+    linha(doc, f.pi, x, f.y, x + w, f.y, 1.4, COR.petroleo);
+    f.y += 18;
+    texto(doc, f.pi, x + pad, f.y, 'Valor total do tratamento', 10, true, COR.petroleo);
+    desenharLinhaRuns(doc, f.pi, x, f.y, [{ t: brl(t.orcado), b: true }], 10, COR.petroleo, 'right', w - pad);
+    f.y += 10;
+
+    // Resumo: total / já pago / falta pagar
+    const hr = 50, gapR = 10, wr = (w - 2 * gapR) / 3;
+    garantir(f, hr + 20);
+    f.y += 14;
+    [['Valor total', t.orcado, false], ['Já pago', t.pago, false], ['Falta pagar', t.falta, true]].forEach(([rot, val, destaque], k) => {
+      const xr = x + k * (wr + gapR);
+      retangulo(doc, f.pi, xr, f.y, wr, hr, destaque
+        ? { preenchimento: COR.petroleo, contorno: COR.petroleo }
+        : { contorno: COR.borda });
+      desenharLinhaRuns(doc, f.pi, xr, f.y + 18, [{ t: rot, b: true }], 8.5, destaque ? [0.8, 0.835, 0.882] : COR.cinza, 'center', wr);
+      desenharLinhaRuns(doc, f.pi, xr, f.y + 38, [{ t: brl(val), b: true }], 13, destaque ? BRANCO : COR.petroleo, 'center', wr);
+    });
+    f.y += hr;
+
+    // Pagamentos já feitos
+    if ((c.pagamentos || []).length) {
+      f.y += 6;
+      subtitulo('Pagamentos já feitos');
+      const colsPag = [
+        { k: 'data', w: 110, t: 'Data' },
+        { k: 'forma', w: 0, t: 'Forma' },
+        { k: 'valor', w: 110, t: 'Valor', al: 'right' }
+      ];
+      colsPag[1].w = w - 220;
+      desenharTabela(colsPag, c.pagamentos.map((p) => ({ data: fmtData(p.data), forma: p.forma || '-', valor: brl(p.valor) })));
+    }
+
+    // Nota
+    f.y += 14;
+    paragrafo(f, [{ t: `Este orçamento é válido por ${c.validadeDias || 30} dias a partir da data acima. Os valores podem ser revistos se o planejamento do tratamento mudar.` }], 8.5, { c: COR.cinza });
+
+    // Assinaturas: profissional e paciente
+    garantir(f, 80);
+    f.y += 52;
+    const ta = 9.5, wa = (w - 40) / 2;
+    [[c.profissional?.nome || '', c.profissional?.cro || 'Profissional responsável'], [c.paciente?.nome || '', 'Paciente ou responsável']].forEach(([nome, sub], k) => {
+      const xa = x + k * (wa + 40);
+      linha(doc, f.pi, xa, f.y, xa + wa, f.y, 0.8, COR.cinza);
+      desenharLinhaRuns(doc, f.pi, xa, f.y + ta * 1.4, [{ t: nome, b: true }], ta, COR.texto, 'center', wa);
+      desenharLinhaRuns(doc, f.pi, xa, f.y + ta * 2.7, [{ t: sub }], ta * 0.95, COR.cinza, 'center', wa);
+    });
+  }
+
   // ---------- Serialização do arquivo PDF ----------
   function serializar(doc) {
     const enc = new TextEncoder();
@@ -471,6 +605,7 @@
       doc.imagem = null; // sem logo o documento continua válido
     }
     if (tipo === 'atestado' || tipo === 'declaracao') montarAtestado(doc, tipo, conteudo || {});
+    else if (tipo === 'orcamento') montarOrcamento(doc, conteudo || {});
     else montarReceita(doc, tipo, conteudo || {});
     return serializar(doc);
   }

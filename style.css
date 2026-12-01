@@ -3813,3 +3813,13 @@ body:not(.modo-consultorio) .so-consultorio { display: none !important; }
 .tag-modalidade { display: inline-block; margin-top: 3px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.02em;
   border-radius: 5px; padding: 1px 6px; background: #e2e8f0; color: var(--petrol-800); }
 .tag-modalidade.consultorio { background: var(--turquoise-100); color: var(--turquoise-600); }
+
+/* ===== Master: status da chave do Asaas ===== */
+.master-asaas-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  border: 1px solid var(--border); border-left: 4px solid #94a3b8; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; background: var(--bg-page); }
+.master-asaas-status > div { display: flex; flex-direction: column; gap: 2px; }
+.master-asaas-status strong { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1rem; color: var(--petrol-800); }
+.master-asaas-status.ok { border-left-color: var(--turquoise-500); }
+.master-asaas-status.alerta { border-left-color: #f59e0b; }
+.master-asaas-status.erro { border-left-color: var(--danger, #dc2626); background: #fef2f2; }
+.master-asaas-status.erro strong { color: var(--danger, #dc2626); }

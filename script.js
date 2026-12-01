@@ -2457,6 +2457,7 @@ async function carregarDadosMaster() {
     window.db.masterPrecoBase = res.preco_base || null;
     window.db.masterPrecoBaseConsultorio = res.preco_base_consultorio || 89;
     window.MasterPrecos?.atualizarBarra(res.preco_base, window.db.masterPrecoBaseConsultorio);
+    window.MasterPrecos?.atualizarAsaas(res.asaas);
     atualizarFormCriarMaster();
     renderizarPainelMaster();
     atualizarStatusNuvem('online', 'Master OK');

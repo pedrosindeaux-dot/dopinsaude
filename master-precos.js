@@ -36,6 +36,51 @@
     }
   }
 
+  // ---------- Status da chave do Asaas (verificação diária no Worker) ----------
+  function atualizarAsaas(v) {
+    const box = $('masterAsaasStatus');
+    if (!box) return;
+    const txt = $('masterAsaasTexto');
+    const det = $('masterAsaasDetalhe');
+    box.classList.remove('ok', 'erro', 'alerta');
+    if (!v) {
+      box.classList.add('alerta');
+      txt.textContent = 'Ainda não verificada';
+      det.textContent = 'Clique em "Verificar agora". A verificação automática diária começa quando o agendamento (Cron Trigger) estiver ligado no Worker.';
+      return;
+    }
+    const quando = new Date(v.em);
+    const horas = (Date.now() - quando.getTime()) / 3600e3;
+    const dataTxt = quando.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const amb = v.ambiente === 'production' ? 'produção' : 'sandbox (teste)';
+    if (!v.ok) {
+      box.classList.add('erro');
+      txt.textContent = 'Com problema';
+      det.textContent = `${v.erro || 'Falha na verificação.'} (verificado em ${dataTxt})`;
+    } else if (horas > 50) {
+      box.classList.add('alerta');
+      txt.textContent = 'OK, mas sem verificação recente';
+      det.textContent = `Última verificação em ${dataTxt} (${amb}). Confira se o agendamento diário (Cron Trigger) está ligado no Worker.`;
+    } else {
+      box.classList.add('ok');
+      txt.textContent = 'Funcionando';
+      det.textContent = `Chave de ${amb} verificada em ${dataTxt} (${v.origem === 'manual' ? 'manual' : 'automática'}).`;
+    }
+  }
+
+  async function verificarAsaasAgora() {
+    const btn = $('btnMasterVerificarAsaas');
+    if (btn) btn.disabled = true;
+    try {
+      const r = await DopinAPI.masterVerificarAsaas();
+      atualizarAsaas(r.asaas);
+    } catch (err) {
+      alert(`Não foi possível verificar: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   const NOMES_MODALIDADE = { clinica: 'Clínica', consultorio: 'Consultório' };
 
   // ---------- Modal: preço base (por modalidade) ----------
@@ -141,6 +186,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     $('btnMasterPrecoBase')?.addEventListener('click', () => abrirPrecoBase('clinica'));
+    $('btnMasterVerificarAsaas')?.addEventListener('click', verificarAsaasAgora);
     $('btnMasterPrecoBaseConsultorio')?.addEventListener('click', () => abrirPrecoBase('consultorio'));
     $('formPrecoBase')?.addEventListener('submit', salvarPrecoBase);
     $('btnPbCancelar')?.addEventListener('click', () => $('modalPrecoBase').classList.add('hidden'));
@@ -154,6 +200,6 @@
     });
   });
 
-  window.MasterPrecos = { atualizarBarra, abrirPrecoClinica, abrirPrecoBase };
+  window.MasterPrecos = { atualizarBarra, atualizarAsaas, abrirPrecoClinica, abrirPrecoBase };
   window.masterAbrirPreco = abrirPrecoClinica;
 })();

@@ -2616,6 +2616,33 @@ body.doc-preview-aberto {
 .doc-print-root .landscape-two-cols .doc-title-bar h3 { font-size: 0.98rem; }
 .doc-print-root .landscape-two-cols .doc-footer { margin-top: 28px; }
 
+/* Orçamento do paciente */
+.doc-print-root .orc-subtitulo { margin: 18px 0 8px; color: #06283d; font-size: 0.95rem; }
+.doc-print-root .orc-tabela { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.doc-print-root .orc-tabela th { background: #06283d; color: #fff; text-align: left; padding: 8px 10px; font-weight: 600; }
+.doc-print-root .orc-tabela td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+.doc-print-root .orc-tabela tbody tr:nth-child(even) td { background: #f8fafc; }
+.doc-print-root .orc-tabela tfoot td { font-weight: 700; color: #06283d; border-top: 2px solid #06283d; border-bottom: none; background: #fff; }
+.doc-print-root .orc-num { width: 34px; text-align: center; }
+.doc-print-root .orc-valor,
+.doc-print-root .orc-tabela th.orc-valor { text-align: right; white-space: nowrap; }
+.doc-print-root .orc-tabela th.orc-num { text-align: center; }
+.doc-print-root .orc-sit { font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+.doc-print-root .orc-sit-afazer { color: #475569; }
+.doc-print-root .orc-sit-andamento { color: #b45309; }
+.doc-print-root .orc-sit-concluido { color: #0d9488; }
+.doc-print-root .orc-resumo { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 20px 0 6px; }
+.doc-print-root .orc-resumo div { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; text-align: center; }
+.doc-print-root .orc-resumo span { display: block; font-size: 0.8rem; color: #475569; font-weight: 600; }
+.doc-print-root .orc-resumo strong { display: block; margin-top: 4px; font-size: 1.15rem; color: #06283d; }
+.doc-print-root .orc-resumo .orc-falta { background: #06283d; border-color: #06283d; }
+.doc-print-root .orc-resumo .orc-falta span { color: #cbd5e1; }
+.doc-print-root .orc-resumo .orc-falta strong { color: #fff; }
+.doc-print-root .orc-tabela-pag { font-size: 0.85rem; }
+.doc-print-root .orc-nota { margin: 18px 0 0; font-size: 0.8rem; color: #475569; }
+.doc-print-root .orc-assinaturas { gap: 32px; }
+.doc-print-root .orc-assinaturas .sig-box { flex: 1; min-width: 0; }
+
 @media screen and (max-width: 760px) {
   .doc-preview-toolbar { padding-left: 10px; padding-right: 10px; gap: 8px; }
   .doc-preview-nome { display: none; }
@@ -2629,6 +2656,12 @@ body.doc-preview-aberto {
   .doc-print-root .atestado-body { font-size: 0.95rem; margin: 18px 0 30px; text-align: left; }
   .doc-print-root .doc-footer { flex-direction: column; align-items: stretch; gap: 26px; margin-top: 32px; }
   .doc-print-root .sig-box { min-width: 0; }
+  .doc-print-root .orc-resumo { grid-template-columns: 1fr; }
+  .doc-print-root .orc-tabela { font-size: 0.8rem; }
+  .doc-print-root .orc-tabela th, .doc-print-root .orc-tabela td { padding: 6px 4px; }
+  .doc-print-root .orc-tabela { font-size: 0.74rem; }
+  .doc-print-root .orc-tabela .orc-num { width: 18px; }
+  .doc-print-root .orc-sit { font-size: 0.68rem; white-space: normal; word-break: normal; overflow-wrap: normal; }
 }
 
 @media screen and (max-width: 380px) {
@@ -2645,6 +2678,8 @@ body.doc-preview-aberto {
   body.doc-preview-aberto .doc-preview-scroll { overflow: visible; padding: 0; }
   .doc-print-root .page-sheet { border: 1px solid #cbd5e1; margin: 0 auto; padding: 14px; break-inside: avoid; page-break-inside: avoid; }
   .doc-print-root .landscape-two-cols { max-width: 100%; gap: 12px; grid-template-columns: 1fr 1fr; }
+  .doc-print-root .page-sheet.orc-sheet { break-inside: auto; page-break-inside: auto; }
+  .doc-print-root .orc-tabela tr, .doc-print-root .orc-resumo, .doc-print-root .orc-assinaturas { break-inside: avoid; page-break-inside: avoid; }
   .doc-print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 

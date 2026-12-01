@@ -1103,32 +1103,12 @@
             <div class="kpi-card highlight-green">
               <span>Saldo em Gaveta (Dinheiro)</span>
               <strong id="cxGaveta">R$ 0,00</strong>
-              <small id="cxGavetaDetalhe">Saldo acumulado ao fim do dia</small>
+              <small id="cxGavetaDetalhe">Acumulado dia a dia</small>
             </div>
             <div class="kpi-card highlight-red">
               <span>Total de Saídas do Dia</span>
               <strong id="cxSaidas">R$ 0,00</strong>
             </div>
-          </div>
-
-          <div class="card" id="cardGaveta">
-            <div class="card-header">
-              <h2><i data-lucide="archive"></i> Gaveta (dinheiro) — saldo acumulado</h2>
-              <span class="hint">O saldo final de cada dia vira a abertura do dia seguinte.</span>
-            </div>
-            <div id="gavetaResumo" class="gaveta-resumo"></div>
-            <ul id="gavetaMovimentosLista" class="editable-list gaveta-movimentos"></ul>
-            <form id="formMovimentoGaveta" class="inline-form gaveta-form hidden">
-              <select id="gavTipo" aria-label="Tipo de movimento">
-                <option value="sangria">Sangria (retirada da gaveta)</option>
-                <option value="suprimento">Suprimento (troco colocado)</option>
-                <option value="abertura">Abertura (contagem da gaveta)</option>
-              </select>
-              <input type="number" id="gavValor" step="0.01" min="0" inputmode="decimal" placeholder="Valor (R$)" aria-label="Valor" required />
-              <input type="text" id="gavDescricao" maxlength="200" placeholder="Descrição (ex.: depósito no banco)" aria-label="Descrição" />
-              <button type="submit" class="btn btn-primary">Registrar</button>
-            </form>
-            <small id="gavTipoHint" class="hint gaveta-tipo-hint hidden"></small>
           </div>
 
           <div class="two-col">

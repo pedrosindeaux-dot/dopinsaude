@@ -56,7 +56,7 @@
   async function salvarPrecoBase(e) {
     e.preventDefault();
     const preco = lerValor($('pbPreco').value);
-    if (!(preco >= 1)) return mostrarMsg('pbMsg', 'Informe um preço válido (mínimo R$ 1,00).', true);
+    if (!(preco >= 5)) return mostrarMsg('pbMsg', 'Informe um preço válido (mínimo R$ 5,00, exigido pelo Asaas para cartão).', true);
     const aplicarAtuais = document.querySelector('input[name="pbAplicar"]:checked')?.value === 'sim';
     const mod = $('pbModalidade')?.value === 'consultorio' ? 'consultorio' : 'clinica';
     const nomeMod = NOMES_MODALIDADE[mod];
@@ -123,7 +123,7 @@
     e.preventDefault();
     if (!clinicaAtual) return;
     const preco = lerValor($('pcPreco').value);
-    if (!(preco >= 1)) return mostrarMsg('pcMsg', 'Informe um preço válido (mínimo R$ 1,00).', true);
+    if (!(preco >= 5)) return mostrarMsg('pcMsg', 'Informe um preço válido (mínimo R$ 5,00, exigido pelo Asaas para cartão).', true);
     const porMeses = document.querySelector('input[name="pcDuracao"]:checked')?.value === 'meses';
     let meses = null;
     if (porMeses) {

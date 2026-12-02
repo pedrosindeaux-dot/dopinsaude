@@ -367,6 +367,7 @@
       document.getElementById('viewProntuarioPaciente').classList.add('hidden');
       document.getElementById('viewListaPacientes').classList.remove('hidden');
       renderizarListaPacientes();
+      window.ConsultorioModule?.marcarNav();
     });
 
     document.getElementById('btnEditarCadastroPront')?.addEventListener('click', () => {
@@ -430,21 +431,33 @@
       document.getElementById('modalUtilizarProc').classList.add('hidden');
     });
 
+    let registrandoUtilizacao = false; // evita POST duplo com cliques repetidos
     document.getElementById('formUtilizarProc')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!pacienteAtualId) return;
+      if (!pacienteAtualId || registrandoUtilizacao) return;
       const procId = document.getElementById('utilProcId').value;
+      const consultorio = window.sessaoAtual?.modalidade === 'consultorio';
+      const botao = e.submitter || e.target.querySelector('button[type="submit"]');
+      registrandoUtilizacao = true;
+      if (botao) botao.disabled = true;
       try {
         await DopinAPI.utilizarProcedimento(pacienteAtualId, procId, {
-          dentista_id: document.getElementById('utilProcDentista').value,
-          especialidade: document.getElementById('utilProcEsp').value,
+          // Consultório: profissional único (o próprio login); sem escolha de especialidade
+          dentista_id: consultorio ? (window.sessaoAtual?.dentistaId || '') : document.getElementById('utilProcDentista').value,
+          especialidade: consultorio ? '' : document.getElementById('utilProcEsp').value,
           valor_utilizado: Number(document.getElementById('utilProcValor').value) || 0,
           data_utilizacao: document.getElementById('utilProcData').value
         });
         document.getElementById('modalUtilizarProc').classList.add('hidden');
         await carregarDadosProntuario(pacienteAtualId);
+        // Consultório: a utilização vira atendimento no Resumo dia — atualiza os dados gerais em segundo plano
+        if (consultorio && typeof carregarDadosDaNuvem === 'function') carregarDadosDaNuvem();
       } catch (err) {
         alert(`Erro ao registrar utilização: ${err.message}`);
+        if (err.status === 409) await carregarDadosProntuario(pacienteAtualId);
+      } finally {
+        registrandoUtilizacao = false;
+        if (botao) botao.disabled = false;
       }
     });
 
@@ -660,6 +673,8 @@
     const p = (window.db?.pacientes || []).find((item) => item.id === pacienteId);
     if (!p) return;
 
+    // Consultório: o formulário de cadastro fica na visão "Pacientes"
+    if (document.body.classList.contains('visao-prontuarios')) window.ConsultorioModule?.definirVisaoPacientes('');
     document.getElementById('cardCadastroPaciente')?.classList.remove('hidden');
     document.getElementById('pacEditId').value = p.id;
     document.getElementById('pacNome').value = p.nome || '';
@@ -715,6 +730,7 @@
 
     document.getElementById('viewListaPacientes').classList.add('hidden');
     document.getElementById('viewProntuarioPaciente').classList.remove('hidden');
+    window.ConsultorioModule?.marcarNav();
 
     document.getElementById('prontNomePaciente').innerHTML =
       `Prontuário — ${window.escapeHTML(pac.nome)}${podeVerContato() && isCadastroPendente(pac) ? tagPendente() : ''}`;
@@ -1018,10 +1034,21 @@
   function imprimirOrcamentoPaciente() {
     const pac = getPacienteAtual();
     if (!pac) return;
+    // Itens digitados no odontograma mas ainda não salvos não entram no orçamento
+    const naoSalvos = [...document.querySelectorAll('input[id^="odDesc_"]')].filter((inp) => {
+      const dente = inp.id.slice('odDesc_'.length);
+      const salvo = procedimentosAtuais.find((p) => String(p.dente_fdi || '') === dente);
+      const valor = document.getElementById(`odVal_${dente}`)?.value || '';
+      if (!salvo) return inp.value.trim() !== '';
+      return inp.value.trim() !== String(salvo.descricao || '').trim() || Number(valor || 0) !== Number(salvo.valor || 0);
+    }).map((inp) => inp.id.slice('odDesc_'.length));
     if (!procedimentosAtuais.length) {
-      alert('Este paciente ainda não tem procedimentos no orçamento.');
+      alert(naoSalvos.length
+        ? `O orçamento ainda está vazio: os dentes ${naoSalvos.join(', ')} foram preenchidos no odontograma, mas não salvos.\n\nClique em "Salvar" em cada dente e depois imprima o orçamento.`
+        : 'Este paciente ainda não tem procedimentos no orçamento.\n\nPreencha o odontograma (ou os procedimentos adicionais), clique em "Salvar" em cada item e depois imprima.');
       return;
     }
+    if (naoSalvos.length && !confirm(`Os dentes ${naoSalvos.join(', ')} têm alterações no odontograma que ainda não foram salvas e não vão aparecer no orçamento.\n\nImprimir assim mesmo?`)) return;
     if (!window.DocumentosModule?.imprimirOrcamento) {
       alert('Módulo de documentos não carregado. Recarregue a página.');
       return;

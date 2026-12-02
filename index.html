@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=20261201c" />
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
@@ -194,7 +194,13 @@
         <i data-lucide="calendar-days"></i> Agenda
       </button>
       <button class="tab-btn" data-tab="pacientes" id="navTabPacientes">
-        <i data-lucide="folder-heart"></i> Pacientes &amp; Prontuário
+        <i data-lucide="folder-heart"></i> <span data-txt-consultorio="Pacientes">Pacientes &amp; Prontuário</span>
+      </button>
+      <button class="tab-btn so-consultorio" data-tab="pacientes" data-visao="prontuarios" id="navTabProntuarios">
+        <i data-lucide="file-heart"></i> Prontuários
+      </button>
+      <button class="tab-btn so-consultorio" data-tab="resumo" id="navTabResumo">
+        <i data-lucide="wallet"></i> Resumo dia
       </button>
       <button class="tab-btn hidden" data-tab="medicamentos" id="navTabMedicamentos">
         <i data-lucide="pill"></i> Banco de Medicamentos
@@ -215,7 +221,7 @@
         <i data-lucide="lock"></i> Geral (Anual)
       </button>
       <button class="tab-btn" data-tab="config" data-protected="true" id="navTabConfig">
-        <i data-lucide="settings"></i> Configurações <span id="badgeSalarios" class="nav-badge-count hidden" title="Salários próximos do vencimento ou atrasados">0</span>
+        <i data-lucide="settings"></i> <span data-txt-consultorio="Configuração">Configurações</span> <span id="badgeSalarios" class="nav-badge-count hidden" title="Salários próximos do vencimento ou atrasados">0</span>
       </button>
       <button class="tab-btn hidden" data-tab="master-criar" id="navTabMasterCriar">
         <i data-lucide="building-2"></i> Criar Clínica + 1º Acesso
@@ -523,7 +529,7 @@
             <div class="filtros-pacientes" id="filtrosPacientes">
               <div class="filtro-linha">
                 <input type="search" id="buscaPaciente" class="filtro-busca" placeholder="Buscar por nome, CPF ou telefone..." />
-                <select id="filtroEspecialidadePac" title="Especialidade do último atendimento">
+                <select id="filtroEspecialidadePac" class="so-clinica" title="Especialidade do último atendimento">
                   <option value="">Todas as especialidades</option>
                 </select>
                 <button type="button" id="btnLimparFiltrosPac" class="btn btn-outline btn-sm">Limpar filtros</button>
@@ -896,6 +902,56 @@
         </div>
       </section>
 
+      <!-- ==================== CONSULTÓRIO: RESUMO DIA ==================== -->
+      <section id="tab-resumo" class="tab-content">
+        <div class="card">
+          <div class="card-header">
+            <h2><i data-lucide="wallet"></i> Resumo do dia — <span id="resumoDataTitulo"></span></h2>
+            <span class="hint">Para ver outro dia, troque a data no topo da tela.</span>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card highlight-green">
+              <span>Total faturado</span>
+              <strong id="resumoFaturado">R$ 0,00</strong>
+              <small id="resumoQtd">0 atendimentos</small>
+            </div>
+            <div class="kpi-card highlight-red">
+              <span>Saídas</span>
+              <strong id="resumoSaidas">R$ 0,00</strong>
+            </div>
+            <div class="kpi-card">
+              <span>Saldo do dia</span>
+              <strong id="resumoSaldo">R$ 0,00</strong>
+              <small>Faturado − saídas</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3><i data-lucide="clipboard-list"></i> Atendimentos do dia</h3>
+          </div>
+          <div class="table-responsive">
+            <table>
+              <thead><tr><th>Paciente</th><th>Procedimento</th><th>Forma</th><th class="text-right">Valor</th></tr></thead>
+              <tbody id="resumoAtendimentosBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3><i data-lucide="arrow-up-circle"></i> Saídas do dia</h3>
+          </div>
+          <form id="formResumoSaida" class="inline-form">
+            <input type="text" id="resumoSaidaDesc" maxlength="200" placeholder="Descrição (ex.: material, aluguel)" aria-label="Descrição" required />
+            <input type="number" id="resumoSaidaValor" step="0.01" min="0.01" inputmode="decimal" placeholder="Valor (R$)" aria-label="Valor" required />
+            <button type="submit" id="btnResumoSalvarSaida" class="btn btn-primary">Salvar</button>
+          </form>
+          <ul id="resumoSaidasLista" class="editable-list" style="margin-top:12px;"></ul>
+        </div>
+      </section>
+
       <!-- ==================== ABA BANCO DE MEDICAMENTOS (D1) ==================== -->
       <section id="tab-medicamentos" class="tab-content">
         <div class="card" id="cardFormMedicamento">
@@ -974,7 +1030,7 @@
           </form>
         </div>
 
-        <div class="card">
+        <div class="card" id="cardListaMedicamentos">
           <div class="card-header">
             <h3><i data-lucide="database"></i> Medicamentos Cadastrados na Clínica</h3>
             <div class="header-inline">
@@ -1613,8 +1669,8 @@
             <ul id="listaRecepcao" class="editable-list"></ul>
           </div>
 
-          <!-- Especialidades & Taxas -->
-          <div class="card">
+          <!-- Especialidades & Taxas (somente Clínica) -->
+          <div class="card so-clinica">
             <div class="card-header"><h3 data-txt-consultorio="Especialidades / Tipos de Atendimento">Repasse por Especialidade (%)</h3></div>
             <form id="formAddEspecialidade" class="inline-form">
               <input type="text" id="cfgEspNome" placeholder="Nova especialidade" required />
@@ -1624,11 +1680,14 @@
             <ul id="listaEspecialidades" class="editable-list"></ul>
           </div>
 
-          <div class="card">
+          <div class="card so-clinica">
             <div class="card-header"><h3>Taxas da Maquineta (%)</h3></div>
             <ul id="listaTaxas" class="editable-list"></ul>
           </div>
         </div>
+
+        <!-- Consultório: banco de medicamentos dentro de Configuração (blocos movidos pelo consultorio.js) -->
+        <div id="configMedicamentosSlot" class="so-consultorio"></div>
       </section>
 
       <!-- ==================== ABA MASTER 1: CRIAR CLÍNICA + 1º ACESSO ==================== -->
@@ -2193,11 +2252,11 @@
       <p class="hint" id="utilProcTitulo"></p>
       <form id="formUtilizarProc" style="display:flex; flex-direction:column; gap:10px;">
         <input type="hidden" id="utilProcId" value="" />
-        <div class="form-group">
+        <div class="form-group so-clinica">
           <label>Dentista Responsável *</label>
           <select id="utilProcDentista" required></select>
         </div>
-        <div class="form-group">
+        <div class="form-group so-clinica">
           <label>Especialidade *</label>
           <select id="utilProcEsp" required></select>
         </div>
@@ -2217,18 +2276,19 @@
     </div>
   </div>
 
-  <script src="api.js"></script>
-  <script src="billing.js"></script>
-  <script src="medicamentos.js"></script>
-  <script src="pdf-documentos.js"></script>
-  <script src="documentos.js"></script>
-  <script src="prontuario.js"></script>
-  <script src="agenda.js"></script>
-  <script src="financeiro.js"></script>
-  <script src="master-conta.js"></script>
-  <script src="master-precos.js"></script>
-  <script src="master-excluir.js"></script>
-  <script src="script.js"></script>
-  <script src="responsive.js"></script>
+  <script src="api.js?v=20261201c"></script>
+  <script src="billing.js?v=20261201c"></script>
+  <script src="medicamentos.js?v=20261201c"></script>
+  <script src="pdf-documentos.js?v=20261201c"></script>
+  <script src="documentos.js?v=20261201c"></script>
+  <script src="prontuario.js?v=20261201c"></script>
+  <script src="agenda.js?v=20261201c"></script>
+  <script src="financeiro.js?v=20261201c"></script>
+  <script src="master-conta.js?v=20261201c"></script>
+  <script src="master-precos.js?v=20261201c"></script>
+  <script src="master-excluir.js?v=20261201c"></script>
+  <script src="consultorio.js?v=20261201c"></script>
+  <script src="script.js?v=20261201c"></script>
+  <script src="responsive.js?v=20261201c"></script>
 </body>
 </html>

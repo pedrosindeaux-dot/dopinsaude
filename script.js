@@ -768,7 +768,7 @@ async function iniciarSessao(dados, salvarNoStorage = false) {
   document.getElementById('loginScreen').classList.add('hidden');
   document.getElementById('appShell').classList.remove('hidden');
   await carregarDadosDaNuvem();
-  ativarAba('mapa');
+  ativarAba(abaInicial());
   if (dados.trocarSenha) {
     document.getElementById('modalTrocarSenhaObrigatoria')?.classList.remove('hidden');
   }
@@ -808,12 +808,23 @@ function aplicarModalidade(modalidade) {
   if (profNome) profNome.required = consultorio;
 
   if (consultorio) carregarLogoPadraoDopin();
+  window.ConsultorioModule?.aplicar(consultorio);
+  if (consultorio) {
+    const ativa = document.querySelector('.tab-btn.active');
+    const permitidas = ['agenda', 'pacientes', 'resumo', 'config'];
+    if (ativa && !permitidas.includes(ativa.dataset.tab)) {
+      // Só troca a aba visível; os dados são renderizados no carregamento seguinte
+      const inicial = abaInicial();
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === inicial && !b.dataset.visao));
+      document.querySelectorAll('.tab-content').forEach((sec) => sec.classList.toggle('active', sec.id === `tab-${inicial}`));
+    }
+  }
 
   if (consultorio && window.sessaoAtual?.perfil === 'Administração') {
     document.getElementById('navTabPagamentos')?.classList.add('hidden');
     document.getElementById('navTabAprovacoes')?.classList.add('hidden');
     const ativa = document.querySelector('.tab-btn.active');
-    if (ativa && ['pagamentos', 'aprovacoes'].includes(ativa.dataset.tab)) ativarAba('mapa');
+    if (ativa && ['pagamentos', 'aprovacoes'].includes(ativa.dataset.tab)) ativarAba(abaInicial());
   }
 }
 
@@ -879,24 +890,33 @@ function configurarNavegacao() {
         return;
       }
       ativarAba(target);
+      // Consultório: "Pacientes" e "Prontuários" são visões da mesma aba
+      if (target === 'pacientes' && isConsultorio()) window.ConsultorioModule?.definirVisaoPacientes(btn.dataset.visao || '');
     });
   });
 
   document.getElementById('btnBloquearGeral')?.addEventListener('click', () => {
     abasDesbloqueadas.geral = false;
-    ativarAba('mapa');
+    ativarAba(abaInicial());
   });
 
   document.getElementById('btnBloquearConfig')?.addEventListener('click', () => {
     abasDesbloqueadas.config = false;
-    ativarAba('mapa');
+    ativarAba(abaInicial());
   });
 }
 
+// Primeira tela após o login (o Consultório não tem Mapa Diário)
+function abaInicial() {
+  return window.ConsultorioModule && isConsultorio() ? window.ConsultorioModule.abaInicial() : 'mapa';
+}
+
 function ativarAba(tabName) {
-  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName && !b.dataset.visao));
   document.querySelectorAll('.tab-content').forEach((s) => s.classList.toggle('active', s.id === `tab-${tabName}`));
   renderizarTudo();
+  if (tabName === 'pacientes') window.ConsultorioModule?.marcarNav();
+  if (tabName === 'resumo' && window.ConsultorioModule) window.ConsultorioModule.aoAtivarResumo();
   if (tabName === 'agenda' && window.AgendaModule) window.AgendaModule.aoAtivar();
   if (tabName === 'master-conta' && window.MasterContaModule) window.MasterContaModule.carregar();
 }
@@ -1350,6 +1370,7 @@ function renderizarTudo() {
   renderizarDiarioCaixa();
   renderizarPagamentosDentistas();
   renderizarAprovacoes();
+  window.ConsultorioModule?.renderizarResumo();
   if (abasDesbloqueadas.geral) renderizarGeral();
   if (abasDesbloqueadas.config) renderizarConfig();
   if (window.FinanceiroModule) window.FinanceiroModule.renderizarAlertasSalarios();

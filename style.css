@@ -3829,3 +3829,26 @@ body:not(.modo-consultorio) .so-consultorio { display: none !important; }
 .master-asaas-status.alerta { border-left-color: #f59e0b; }
 .master-asaas-status.erro { border-left-color: var(--danger, #dc2626); background: #fef2f2; }
 .master-asaas-status.erro strong { color: var(--danger, #dc2626); }
+
+/* ==================== CONSULTÓRIO: NAVEGAÇÃO ENXUTA E RESUMO DIA ==================== */
+/* Barra do Consultório: Agenda • Pacientes • Prontuários • Resumo dia • Configuração */
+body.modo-consultorio #navTabMapa,
+body.modo-consultorio #navTabMedicamentos,
+body.modo-consultorio #navTabSaidas,
+body.modo-consultorio #navTabCaixa,
+body.modo-consultorio #navTabPagamentos,
+body.modo-consultorio #navTabAprovacoes,
+body.modo-consultorio #navTabGeral { display: none !important; }
+body.modo-consultorio #navTabAgenda { order: 1; }
+body.modo-consultorio #navTabPacientes { order: 2; }
+body.modo-consultorio #navTabProntuarios { order: 3; }
+body.modo-consultorio #navTabResumo { order: 4; }
+body.modo-consultorio #navTabConfig { order: 5; }
+
+/* Visão "Prontuários": só a lista para escolher o paciente (o cadastro fica em "Pacientes") */
+body.modo-consultorio.visao-prontuarios #cardCadastroPaciente { display: none !important; }
+
+.text-right { text-align: right; }
+#resumoSaidasLista li { align-items: center; }
+#formResumoSaida input[type="text"] { flex: 2 1 220px; }
+#formResumoSaida input[type="number"] { flex: 1 1 140px; }

@@ -3847,6 +3847,8 @@ body.modo-consultorio #navTabConfig { order: 5; }
 
 /* Visão "Prontuários": só a lista para escolher o paciente (o cadastro fica em "Pacientes") */
 body.modo-consultorio.visao-prontuarios #cardCadastroPaciente { display: none !important; }
+/* Visão "Cadastro": só o formulário (a lista de pacientes fica em "Prontuários") */
+body.modo-consultorio:not(.visao-prontuarios) #cardListaPacientes { display: none !important; }
 
 .text-right { text-align: right; }
 #resumoSaidasLista li { align-items: center; }

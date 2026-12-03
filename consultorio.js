@@ -1,5 +1,5 @@
 // ==================== MODALIDADE CONSULTÓRIO (DÔPIN SAÚDE) ====================
-// 1) Navegação enxuta: Agenda • Pacientes • Prontuários • Resumo dia • Configuração
+// 1) Navegação enxuta: Agenda • Cadastro • Prontuários • Resumo dia • Configuração
 //    ("Pacientes" e "Prontuários" usam a mesma aba de pacientes, em visões diferentes)
 // 2) Resumo dia: atendimentos do dia (inclusive as utilizações do orçamento), total faturado
 //    e saídas simples (descrição + valor)

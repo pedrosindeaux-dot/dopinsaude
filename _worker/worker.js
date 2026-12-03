@@ -3074,6 +3074,12 @@ export default {
     }
 
     if (matchDocsEmitidos && request.method === 'POST') {
+      // Só o profissional emite (no Consultório, o acesso único é o próprio profissional)
+      const podeEmitirDoc = sessao.perfil === 'Profissional' ||
+        (sessao.perfil === 'Administração' && (await modalidadeDaClinica(env, cid)) === 'consultorio');
+      if (!podeEmitirDoc) {
+        return responderJson(request, { erro: 'Somente o profissional pode emitir receituários, atestados e declarações.' }, 403);
+      }
       const b = await request.json().catch(() => null);
       if (!b?.tipo || !b?.conteudo) return responderJson(request, { erro: 'Dados do documento incompletos.' }, 400);
       const id = crypto.randomUUID();

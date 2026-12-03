@@ -1,0 +1,30 @@
+# Configuração do Worker "dopinsaude-api" (backend do DôPin Saúde).
+# Publicado automaticamente pela GitHub Action .github/workflows/deploy-worker.yml
+# sempre que _worker/** muda na branch main.
+# Secrets (JWT_SECRET, ASAAS_API_KEY, MASTER_PASSWORD...) continuam só na Cloudflare.
+
+name = "dopinsaude-api"
+account_id = "33e52c89e11dab0840649c4e088dd666"
+main = "worker.js"
+compatibility_date = "2026-11-23"
+workers_dev = true
+
+# Mantém as variáveis de texto configuradas no painel (ASAAS_ENV, PLAN_PRICE...).
+keep_vars = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dopinsaude-db"
+database_id = "a71b7a6e-9d78-4da8-8ff0-70eb43b8c76e"
+
+[[r2_buckets]]
+binding = "ARQUIVOS"
+bucket_name = "dopinsaude-arquivos"
+
+# Verificação diária da chave do Asaas — 08:00 UTC = 05:00 de Brasília
+[triggers]
+crons = ["0 8 * * *"]
+
+# Logs ligados (igual ao painel)
+[observability]
+enabled = true

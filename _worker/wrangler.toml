@@ -6,7 +6,7 @@
 name = "dopinsaude-api"
 account_id = "33e52c89e11dab0840649c4e088dd666"
 main = "worker.js"
-compatibility_date = "2024-11-01"
+compatibility_date = "2026-11-23"
 workers_dev = true
 
 # Mantém as variáveis de texto configuradas no painel (ASAAS_ENV, PLAN_PRICE...).

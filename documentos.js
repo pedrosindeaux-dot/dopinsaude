@@ -6,6 +6,14 @@
   let itensReceitaEspecial = [];
   let historicoEmitidos = [];
 
+  // Só o profissional emite receituários, atestados e declarações.
+  // No Consultório o acesso único (perfil Administração) é o próprio profissional.
+  // Recepção e Administração da clínica apenas visualizam/imprimem o Histórico Emitido.
+  function podeEmitir() {
+    const u = window.sessaoAtual || {};
+    return u.perfil === 'Profissional' || u.modalidade === 'consultorio';
+  }
+
   function fmtDataBR(iso) {
     if (!iso) return new Date().toLocaleDateString('pt-BR');
     const p = String(iso).slice(0, 10).split('-');
@@ -52,9 +60,12 @@
     const container = document.getElementById('areaDocumentosClinicos');
     if (!container || !pac) return;
 
+    const emitir = podeEmitir();
+    if (!emitir) abaDocAtiva = 'historico';
+
     container.innerHTML = `
       <div class="prontuario-subnav" style="margin-bottom:14px;">
-        <button type="button" class="subtab-btn ${abaDocAtiva === 'atestados' ? 'active' : ''}" onclick="DocumentosModule.trocarAba('atestados')">
+        ${emitir ? `<button type="button" class="subtab-btn ${abaDocAtiva === 'atestados' ? 'active' : ''}" onclick="DocumentosModule.trocarAba('atestados')">
           <i data-lucide="file-badge"></i> Atestados e Declarações
         </button>
         <button type="button" class="subtab-btn ${abaDocAtiva === 'receita_comum' ? 'active' : ''}" onclick="DocumentosModule.trocarAba('receita_comum')">
@@ -62,12 +73,13 @@
         </button>
         <button type="button" class="subtab-btn ${abaDocAtiva === 'receita_especial' ? 'active' : ''}" onclick="DocumentosModule.trocarAba('receita_especial')">
           <i data-lucide="files"></i> Receituário Especial (2 Vias)
-        </button>
+        </button>` : ''}
         <button type="button" class="subtab-btn ${abaDocAtiva === 'historico' ? 'active' : ''}" onclick="DocumentosModule.trocarAba('historico')">
           <i data-lucide="history"></i> Histórico Emitido
         </button>
       </div>
 
+      ${emitir ? '' : '<p class="hint" style="margin-bottom:12px;">Receituários, atestados e declarações são emitidos pelo profissional. Aqui você pode visualizar e imprimir os documentos já emitidos.</p>'}
       <div id="docPainelConteudo"></div>
     `;
 
@@ -86,7 +98,7 @@
   }
 
   function trocarAba(novaAba) {
-    abaDocAtiva = novaAba;
+    abaDocAtiva = podeEmitir() ? novaAba : 'historico';
     if (pacienteAtual) renderizar(pacienteAtual);
   }
 
@@ -94,7 +106,8 @@
     const el = document.getElementById('docPainelConteudo');
     if (!el || !pacienteAtual) return;
 
-    if (abaDocAtiva === 'atestados') renderAtestadosDeclaracoes(el);
+    if (!podeEmitir()) renderHistorico(el);
+    else if (abaDocAtiva === 'atestados') renderAtestadosDeclaracoes(el);
     else if (abaDocAtiva === 'receita_comum') renderReceituario(el, false);
     else if (abaDocAtiva === 'receita_especial') renderReceituario(el, true);
     else renderHistorico(el);
@@ -255,16 +268,8 @@
               <input type="text" id="${prefixo}Nome" placeholder="Nome comercial ou genérico" required />
             </div>
             <div class="form-group">
-              <label>Princípio Ativo</label>
-              <input type="text" id="${prefixo}Principio" placeholder="Princípio ativo" />
-            </div>
-            <div class="form-group">
               <label>Concentração</label>
               <input type="text" id="${prefixo}Concentracao" placeholder="Ex: 500 mg" />
-            </div>
-            <div class="form-group">
-              <label>Forma Farmacêutica / Apresentação</label>
-              <input type="text" id="${prefixo}Forma" placeholder="Ex: Comprimido / Caixa c/ 21" />
             </div>
             <div class="form-group">
               <label>Via de Administração</label>
@@ -273,10 +278,6 @@
             <div class="form-group">
               <label>Quantidade</label>
               <input type="text" id="${prefixo}Qtd" placeholder="Ex: 1 caixa (21 comp.)" />
-            </div>
-            <div class="form-group">
-              <label>Duração do Tratamento</label>
-              <input type="text" id="${prefixo}Duracao" placeholder="Ex: 7 dias" />
             </div>
             <div class="form-group form-span-2">
               <label>Posologia *</label>
@@ -305,7 +306,7 @@
               <tr>
                 <th>Medicamento / Concentração</th>
                 <th>Via / Quantidade</th>
-                <th>Posologia / Duração</th>
+                <th>Posologia</th>
                 <th>Ação</th>
               </tr>
             </thead>
@@ -330,12 +331,9 @@
       const m = (window.MedicamentosModule?.getLista() || []).find((x) => x.id === medId);
       if (!m) return;
       document.getElementById(`${prefixo}Nome`).value = m.nome || '';
-      document.getElementById(`${prefixo}Principio`).value = m.principio_ativo || '';
       document.getElementById(`${prefixo}Concentracao`).value = m.concentracao || '';
-      document.getElementById(`${prefixo}Forma`).value = [m.forma_farmaceutica, m.apresentacao].filter(Boolean).join(' — ');
       document.getElementById(`${prefixo}Via`).value = m.via_administracao || '';
       document.getElementById(`${prefixo}Qtd`).value = m.quantidade_sugerida || '';
-      document.getElementById(`${prefixo}Duracao`).value = m.duracao || '';
       document.getElementById(`${prefixo}Posologia`).value = m.posologia || '';
       document.getElementById(`${prefixo}Orientacoes`).value = m.orientacoes || '';
     });
@@ -344,12 +342,9 @@
       e.preventDefault();
       const item = {
         nome: document.getElementById(`${prefixo}Nome`).value.trim(),
-        principio_ativo: document.getElementById(`${prefixo}Principio`).value.trim(),
         concentracao: document.getElementById(`${prefixo}Concentracao`).value.trim(),
-        forma: document.getElementById(`${prefixo}Forma`).value.trim(),
         via: document.getElementById(`${prefixo}Via`).value.trim(),
         quantidade: document.getElementById(`${prefixo}Qtd`).value.trim(),
-        duracao: document.getElementById(`${prefixo}Duracao`).value.trim(),
         posologia: document.getElementById(`${prefixo}Posologia`).value.trim(),
         orientacoes: document.getElementById(`${prefixo}Orientacoes`).value.trim()
       };
@@ -371,13 +366,10 @@
       try {
         await DopinAPI.criarMedicamento({
           nome,
-          principio_ativo: document.getElementById(`${prefixo}Principio`).value.trim(),
-          concentracao: document.getElementById(`${prefixo}Concentracao`).value.trim(),
-          forma_farmaceutica: document.getElementById(`${prefixo}Forma`).value.trim(),
+            concentracao: document.getElementById(`${prefixo}Concentracao`).value.trim(),
           via_administracao: document.getElementById(`${prefixo}Via`).value.trim(),
           quantidade_sugerida: document.getElementById(`${prefixo}Qtd`).value.trim(),
-          duracao: document.getElementById(`${prefixo}Duracao`).value.trim(),
-          posologia: document.getElementById(`${prefixo}Posologia`).value.trim(),
+            posologia: document.getElementById(`${prefixo}Posologia`).value.trim(),
           orientacoes: document.getElementById(`${prefixo}Orientacoes`).value.trim(),
           categoria: isEspecial ? 'Medicamentos sujeitos a controle especial' : 'Outros',
           controle_especial: isEspecial
@@ -461,7 +453,7 @@
       .map(
         (it, idx) => `
         <tr>
-          <td><strong>${window.escapeHTML(it.nome)}</strong> ${window.escapeHTML(it.concentracao)}<br><small class="hint">${window.escapeHTML(it.forma)}</small></td>
+          <td><strong>${window.escapeHTML(it.nome)}</strong> ${window.escapeHTML(it.concentracao)}</td>
           <td>${window.escapeHTML(it.via || '-')}<br><small class="hint">${window.escapeHTML(it.quantidade || '')}</small></td>
           <td>${window.escapeHTML(it.posologia)}${it.duracao ? `<br><small class="hint">Duração: ${window.escapeHTML(it.duracao)}</small>` : ''}</td>
           <td><button type="button" class="btn-danger-sm" onclick="DocumentosModule.removerItemReceita(${isEspecial}, ${idx})">Remover</button></td>

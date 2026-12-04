@@ -1819,6 +1819,29 @@
             </table>
           </div>
         </div>
+
+        <div class="card" id="cardMasterImportar">
+          <div class="card-header">
+            <h3><i data-lucide="database-zap"></i> Importar dados de outro sistema</h3>
+            <span class="hint">Selecione o arquivo de importação preparado pelo suporte (.json). Pode reenviar o mesmo arquivo: nada é duplicado.</span>
+          </div>
+          <div class="grid-form">
+            <div class="form-group form-span-2">
+              <label for="impArquivo">Arquivo de importação</label>
+              <input type="file" id="impArquivo" accept=".json,application/json" />
+            </div>
+          </div>
+          <div id="impResumo" class="hint hidden" style="margin:10px 0;"></div>
+          <div id="impProgresso" class="hidden" style="margin:10px 0;">
+            <progress id="impBarra" max="100" value="0" style="width:100%; height:14px;"></progress>
+            <small id="impEtapa" class="hint"></small>
+          </div>
+          <div class="form-actions">
+            <button type="button" id="btnImpIniciar" class="btn btn-primary" disabled>
+              <i data-lucide="upload"></i> Importar
+            </button>
+          </div>
+        </div>
       </section>
 
       <!-- ==================== ABA MASTER 3: RESET DE SENHA ==================== -->
@@ -2272,7 +2295,7 @@
     </div>
   </div>
 
-  <script src="api.js?v=20261201c"></script>
+  <script src="api.js?v=20261203a"></script>
   <script src="billing.js?v=20261201c"></script>
   <script src="medicamentos.js?v=20261201c"></script>
   <script src="pdf-documentos.js?v=20261201c"></script>
@@ -2283,6 +2306,7 @@
   <script src="master-conta.js?v=20261201c"></script>
   <script src="master-precos.js?v=20261201c"></script>
   <script src="master-excluir.js?v=20261201c"></script>
+  <script src="master-importar.js?v=20261203a"></script>
   <script src="consultorio.js?v=20261201c"></script>
   <script src="script.js?v=20261201c"></script>
   <script src="responsive.js?v=20261201c"></script>

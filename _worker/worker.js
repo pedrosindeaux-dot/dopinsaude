@@ -1208,6 +1208,97 @@ export default {
         return responderJson(request, { status: 'ok', asaas: await verificarChaveAsaas(env, 'manual') });
       }
 
+      // Importação de dados de outro sistema (ex.: Clinicorp). O arquivo é preparado fora do sistema
+      // e enviado em lotes pelo painel Master. Idempotente: reenviar o mesmo lote não duplica nada.
+      if (path === '/master/importar' && request.method === 'POST') {
+        const b = await request.json().catch(() => null);
+        const alvo = String(b?.clinica_id || '');
+        const clinica = alvo ? await env.DB.prepare('SELECT id FROM clinicas WHERE id = ?').bind(alvo).first() : null;
+        if (!clinica) return responderJson(request, { erro: 'Clínica de destino não encontrada.' }, 404);
+        const itens = Array.isArray(b.itens) ? b.itens.slice(0, 500) : [];
+        const v = (v) => (v === undefined || v === null ? '' : String(v));
+        const stmts = [];
+
+        if (b.tipo === 'pacientes') {
+          for (const p of itens) {
+            const cpfN = normalizarCPF(p.cpfn);
+            const cpfOk = cpfValido(cpfN) ? cpfN : '';
+            stmts.push(env.DB.prepare(
+              `INSERT OR IGNORE INTO pacientes (id, clinica_id, nome, cpf, cpf_normalizado, data_nascimento, telefone, email, endereco,
+                 observacoes, cadastro_status, origem_cadastro, criado_em, atualizado_em)
+               SELECT ?1, ?2, ?3,
+                 CASE WHEN ?4 = '' OR EXISTS (SELECT 1 FROM pacientes x WHERE x.clinica_id = ?2 AND x.cpf_normalizado = ?4) THEN NULL ELSE ?5 END,
+                 CASE WHEN ?4 = '' OR EXISTS (SELECT 1 FROM pacientes x WHERE x.clinica_id = ?2 AND x.cpf_normalizado = ?4) THEN NULL ELSE ?4 END,
+                 NULLIF(?6, ''), NULLIF(?7, ''), NULLIF(?8, ''), NULLIF(?9, ''), NULLIF(?10, ''),
+                 CASE WHEN ?4 <> '' AND ?6 <> '' AND ?7 <> ''
+                       AND NOT EXISTS (SELECT 1 FROM pacientes x WHERE x.clinica_id = ?2 AND x.cpf_normalizado = ?4)
+                      THEN 'completo' ELSE 'pendente' END,
+                 'importacao', COALESCE(NULLIF(?11, ''), datetime('now')), datetime('now')`
+            ).bind(v(p.id), alvo, v(p.nome).trim() || 'Paciente sem nome', cpfOk, cpfOk ? formatarCPF(cpfOk) : '',
+              v(p.nasc), v(p.tel), v(p.email), v(p.end), v(p.obs), v(p.criado)));
+          }
+        } else if (b.tipo === 'atualizacoes') {
+          // Paciente que já existia no DôPin: só preenche o que está vazio; observações são acrescentadas
+          for (const p of itens) {
+            const cpfN = normalizarCPF(p.cpf);
+            const cpfOk = cpfValido(cpfN) ? cpfN : '';
+            stmts.push(env.DB.prepare(
+              `UPDATE pacientes SET
+                 cpf_normalizado = CASE WHEN IFNULL(cpf_normalizado, '') = '' AND ?3 <> ''
+                   AND NOT EXISTS (SELECT 1 FROM pacientes x WHERE x.clinica_id = ?2 AND x.cpf_normalizado = ?3) THEN ?3 ELSE cpf_normalizado END,
+                 cpf = CASE WHEN IFNULL(cpf_normalizado, '') = '' AND ?3 <> ''
+                   AND NOT EXISTS (SELECT 1 FROM pacientes x WHERE x.clinica_id = ?2 AND x.cpf_normalizado = ?3) THEN ?4 ELSE cpf END,
+                 data_nascimento = COALESCE(NULLIF(data_nascimento, ''), NULLIF(?5, '')),
+                 telefone = COALESCE(NULLIF(telefone, ''), NULLIF(?6, '')),
+                 email = COALESCE(NULLIF(email, ''), NULLIF(?7, '')),
+                 endereco = COALESCE(NULLIF(endereco, ''), NULLIF(?8, '')),
+                 observacoes = CASE WHEN ?9 = '' THEN observacoes
+                   WHEN IFNULL(observacoes, '') = '' THEN ?9
+                   WHEN instr(observacoes, ?9) > 0 THEN observacoes
+                   ELSE observacoes || char(10) || ?9 END,
+                 atualizado_em = datetime('now')
+               WHERE id = ?1 AND clinica_id = ?2`
+            ).bind(v(p.id), alvo, cpfOk, cpfOk ? formatarCPF(cpfOk) : '', v(p.nasc), v(p.tel), v(p.email), v(p.end), v(p.obs)));
+          }
+        } else if (b.tipo === 'procedimentos') {
+          for (const p of itens) {
+            const status = ['Pendente', 'Em andamento', 'Realizado'].includes(p.status) ? p.status : 'Pendente';
+            stmts.push(env.DB.prepare(
+              `INSERT OR IGNORE INTO procedimentos_paciente (id, clinica_id, paciente_id, dente_fdi, descricao, valor, status,
+                 utilizado, valor_utilizado, data_utilizacao, dentista_id, especialidade, criado_em, atualizado_em)
+               SELECT ?1, ?2, ?3, NULLIF(?4, ''), ?5, 0, ?6, ?7, 0, NULLIF(?8, ''), NULLIF(?9, ''), NULLIF(?10, ''),
+                 COALESCE(NULLIF(?11, ''), datetime('now')), datetime('now')
+               WHERE EXISTS (SELECT 1 FROM pacientes x WHERE x.id = ?3 AND x.clinica_id = ?2)`
+            ).bind(v(p.id), alvo, v(p.pid), v(p.dente), v(p.desc) || 'Procedimento', status, Number(p.util) === 1 ? 1 : 0,
+              v(p.dutil), v(p.did), v(p.esp), v(p.criado)));
+          }
+        } else if (b.tipo === 'evolucoes') {
+          for (const e of itens) {
+            stmts.push(env.DB.prepare(
+              `INSERT OR IGNORE INTO evolucoes_clinicas (id, clinica_id, paciente_id, profissional_id, profissional_nome,
+                 data_atendimento, descricao, criado_em, atualizado_em)
+               SELECT ?1, ?2, ?3, ?4, NULLIF(?5, ''), ?6, ?7, datetime('now'), datetime('now')
+               WHERE EXISTS (SELECT 1 FROM pacientes x WHERE x.id = ?3 AND x.clinica_id = ?2)`
+            ).bind(v(e.id), alvo, v(e.pid), v(e.did), v(e.dnome), v(e.data), v(e.desc) || '[Importado]'));
+          }
+        } else if (b.tipo === 'finalizar') {
+          stmts.push(env.DB.prepare(
+            `UPDATE pacientes SET cadastro_status = 'completo', atualizado_em = datetime('now')
+             WHERE clinica_id = ? AND cadastro_status = 'pendente' AND IFNULL(cpf_normalizado, '') <> ''
+               AND IFNULL(data_nascimento, '') <> '' AND IFNULL(telefone, '') <> ''`
+          ).bind(alvo));
+        } else {
+          return responderJson(request, { erro: 'Tipo de importação inválido.' }, 400);
+        }
+
+        let gravados = 0;
+        for (let i = 0; i < stmts.length; i += 100) {
+          const res = await env.DB.batch(stmts.slice(i, i + 100));
+          gravados += res.reduce((s, r) => s + Number(r?.meta?.changes || 0), 0);
+        }
+        return responderJson(request, { status: 'ok', recebidos: itens.length, gravados });
+      }
+
       // Preço base do plano (vale para clínicas novas; opcionalmente também para as atuais)
       if (path === '/master/plano' && request.method === 'GET') {
         return responderJson(request, {

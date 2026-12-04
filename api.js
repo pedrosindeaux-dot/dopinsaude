@@ -70,6 +70,7 @@ const DopinAPI = {
   },
   masterPlano() { return this.request('/master/plano'); },
   masterVerificarAsaas() { return this.request('/master/asaas/verificar', { method: 'POST', body: {} }); },
+  masterImportar(clinicaId, tipo, itens) { return this.request('/master/importar', { method: 'POST', body: { clinica_id: clinicaId, tipo, itens } }); },
   masterAtualizarPlano(preco, aplicarAtuais, modalidade = 'clinica') {
     return this.request('/master/plano', { method: 'PUT', body: { preco, aplicarAtuais, modalidade } });
   },

@@ -1729,51 +1729,6 @@
           </div>
         </div>
 
-        <!-- Consultório: integração opcional com o Google Agenda (google-agenda.js) -->
-        <div class="card so-consultorio" id="cardGoogleAgenda">
-          <div class="card-header">
-            <h3><i data-lucide="calendar-sync"></i> Integração com Google Agenda</h3>
-            <span class="hint">Opcional. A agenda do DôPin continua sendo a principal; o Google Agenda pode receber uma cópia dos seus agendamentos.</span>
-          </div>
-          <div id="gaAvisoConfig" class="ga-aviso hidden">
-            <strong>Integração ainda não habilitada no servidor.</strong>
-            <span>Faltam as credenciais do Google (GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET) no Worker. Enquanto isso, a agenda interna funciona normalmente.</span>
-          </div>
-          <div class="ga-conexao">
-            <div class="ga-status">
-              <span id="gaStatusIcone" class="ga-bolinha" aria-hidden="true"></span>
-              <div>
-                <strong id="gaStatusTitulo">Verificando...</strong>
-                <small id="gaStatusDetalhe" class="hint"></small>
-              </div>
-            </div>
-            <div class="ga-botoes">
-              <button type="button" id="gaBtnConectar" class="btn btn-primary btn-sm"><i data-lucide="link"></i> Conectar conta Google</button>
-              <button type="button" id="gaBtnDesconectar" class="btn btn-outline btn-sm hidden"><i data-lucide="unlink"></i> Desconectar</button>
-            </div>
-          </div>
-
-          <fieldset class="ga-modos" id="gaModos">
-            <legend>Qual agenda usar?</legend>
-            <label class="ga-modo">
-              <input type="radio" name="gaModo" value="interna" checked />
-              <span><strong>Usar apenas a agenda do DôPin</strong> <em class="ga-tag">Padrão</em><br />
-                <small class="hint">Os agendamentos ficam só aqui no sistema.</small></span>
-            </label>
-            <label class="ga-modo">
-              <input type="radio" name="gaModo" value="espelhar" />
-              <span><strong>Espelhar meus agendamentos no Google Agenda</strong><br />
-                <small class="hint">Tudo o que você agendar, alterar ou excluir aqui é copiado para o Google Agenda (só de ida). Desmarcados saem do Google; os demais status aparecem no título do evento. O nome do paciente fica visível no seu Google Agenda.</small></span>
-            </label>
-          </fieldset>
-
-          <div class="ga-rodape">
-            <button type="button" id="gaBtnSincronizar" class="btn btn-outline btn-sm hidden"><i data-lucide="refresh-cw"></i> Sincronizar agora</button>
-            <a id="gaLinkAbrir" class="btn btn-texto btn-sm hidden" href="https://calendar.google.com/" target="_blank" rel="noopener">Abrir Google Agenda ↗</a>
-            <span id="gaMensagem" class="hint" role="status" aria-live="polite"></span>
-          </div>
-        </div>
-
         <!-- Consultório: banco de medicamentos dentro de Configuração (blocos movidos pelo consultorio.js) -->
         <div id="configMedicamentosSlot" class="so-consultorio"></div>
       </section>
@@ -2401,7 +2356,6 @@
   <script src="master-excluir.js?v=20261201c"></script>
   <script src="master-importar.js?v=20261203a"></script>
   <script src="consultorio.js?v=20261204a"></script>
-  <script src="google-agenda.js?v=20261204a"></script>
   <script src="script.js?v=20261204a"></script>
   <script src="responsive.js?v=20261201c"></script>
 </body>

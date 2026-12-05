@@ -3870,20 +3870,6 @@ body.modo-consultorio:not(.visao-prontuarios) #cardListaPacientes { display: non
 .rm-tag.faltou { background: var(--danger-bg); color: var(--danger); }
 .rm-tag.desmarcado { background: var(--warning-bg); color: var(--warning); }
 
-/* ==================== CONSULTÓRIO: GOOGLE AGENDA ==================== */
-.ga-aviso { display: flex; flex-direction: column; gap: 2px; background: var(--warning-bg); color: var(--warning); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.88rem; }
-.ga-conexao { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-.ga-status { display: flex; align-items: center; gap: 10px; }
-.ga-status > div { display: flex; flex-direction: column; }
-.ga-bolinha { width: 12px; height: 12px; border-radius: 50%; background: #cbd5e1; flex-shrink: 0; }
-.ga-bolinha.on { background: var(--turquoise-500); box-shadow: 0 0 0 4px var(--turquoise-100); }
-.ga-bolinha.erro { background: var(--danger); box-shadow: 0 0 0 4px var(--danger-bg); }
-.ga-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
-.ga-modos { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 10px; }
-.ga-modos legend { font-weight: 700; color: var(--petrol-800); padding: 0 6px; font-size: 0.92rem; }
-.ga-modo { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
-.ga-modo input { margin-top: 4px; width: auto; flex-shrink: 0; }
-.ga-modos:disabled .ga-modo { cursor: not-allowed; opacity: 0.65; }
-.ga-tag { font-style: normal; font-size: 0.7rem; font-weight: 700; background: var(--turquoise-50); color: var(--turquoise-600); border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
-.ga-rodape { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-#gaMensagem.text-danger { color: var(--danger); }
+
+/* Lista de pacientes em partes (desempenho) */
+.editable-list li.lista-mais { justify-content: center; flex-direction: column; gap: 4px; background: transparent; border-style: dashed; }

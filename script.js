@@ -51,8 +51,9 @@ window.escapeHTML = (str) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-window.fmtBRL = (val) =>
-  Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+// Formatador criado uma única vez (toLocaleString cria um novo a cada chamada e pesa em listas grandes)
+const FORMATADOR_BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+window.fmtBRL = (val) => FORMATADOR_BRL.format(Number(val || 0));
 
 window.hojeISO = () => {
   const d = new Date();
@@ -848,7 +849,6 @@ function encerrarSessao() {
   window.sessaoAtual = null;
   window.AgendaModule?.limpar();
   window.BillingModule?.limpar();
-  window.GoogleAgendaModule?.limpar();
   window.ConsultorioModule?.limpar();
   if (document.getElementById('mEditId')?.value) sairModoEdicaoMapa();
   window.clinicLogoDataUrl = null;
@@ -921,7 +921,6 @@ function ativarAba(tabName) {
   if (tabName === 'resumo' && window.ConsultorioModule) window.ConsultorioModule.aoAtivarResumo();
   if (tabName === 'agenda' && window.AgendaModule) window.AgendaModule.aoAtivar();
   if (tabName === 'master-conta' && window.MasterContaModule) window.MasterContaModule.carregar();
-  if (tabName === 'config') window.GoogleAgendaModule?.carregar();
 }
 
 function configurarModalSenha() {
@@ -1366,15 +1365,21 @@ function configurarFormularios() {
 }
 
 // ==================== RENDERIZAÇÃO GERAL ====================
+// Desempenho: só a aba aberta é redesenhada (ao trocar de aba, ativarAba chama esta função de novo).
+// Aprovações (contador do menu), Configuração (logo do cabeçalho) e alertas de salário continuam sempre.
+function abaAberta(nome) {
+  return Boolean(document.getElementById(`tab-${nome}`)?.classList.contains('active'));
+}
+
 function renderizarTudo() {
-  renderizarMapa();
-  if (window.ProntuarioModule) window.ProntuarioModule.renderizarListaPacientes();
-  renderizarSaidas();
-  renderizarDiarioCaixa();
-  renderizarPagamentosDentistas();
+  if (abaAberta('mapa')) renderizarMapa();
+  if (window.ProntuarioModule) window.ProntuarioModule.renderizarListaPacientes(); // só desenha com a aba aberta
+  if (abaAberta('saidas')) renderizarSaidas();
+  if (abaAberta('caixa')) renderizarDiarioCaixa();
+  if (abaAberta('pagamentos')) renderizarPagamentosDentistas();
   renderizarAprovacoes();
-  window.ConsultorioModule?.renderizarResumo();
-  if (abasDesbloqueadas.geral) renderizarGeral();
+  if (abaAberta('resumo')) window.ConsultorioModule?.renderizarResumo();
+  if (abasDesbloqueadas.geral && abaAberta('geral')) renderizarGeral();
   if (abasDesbloqueadas.config) renderizarConfig();
   if (window.FinanceiroModule) window.FinanceiroModule.renderizarAlertasSalarios();
 }

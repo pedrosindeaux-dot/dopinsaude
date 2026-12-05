@@ -219,6 +219,13 @@ const DopinAPI = {
   },
   excluirAgendamento(id) { return this.request(`/agendamentos/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
 
+  // Google Agenda (integração opcional)
+  googleStatus() { return this.request('/google/status'); },
+  googleConectar() { return this.request('/google/conectar', { method: 'POST', body: {} }); },
+  googlePreferencia(modo) { return this.request('/google/preferencia', { method: 'PUT', body: { modo } }); },
+  googleSincronizar(offset = 0) { return this.request('/google/sincronizar', { method: 'POST', body: { offset } }); },
+  googleDesconectar() { return this.request('/google/conexao', { method: 'DELETE' }); },
+
   // Banco de Medicamentos
   listarMedicamentos() { return this.request('/medicamentos'); },
   criarMedicamento(payload) { return this.request('/medicamentos', { method: 'POST', body: payload }); },

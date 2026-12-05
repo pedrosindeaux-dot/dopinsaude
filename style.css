@@ -3132,6 +3132,9 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
 .ag-card.status-faltou { opacity: 0.6; }
 .ag-card.status-faltou .ag-card-nome { text-decoration: line-through; }
 .ag-card.status-atendido { filter: saturate(0.8); }
+.ag-card.status-desmarcado { background: #94a3b8; opacity: 0.8; }
+.ag-card.status-desmarcado .ag-card-nome { text-decoration: line-through; }
+.ag-add.ag-add-mini { top: 4px; right: 4px; transform: none; width: 26px; height: 26px; font-size: 1rem; z-index: 2; opacity: 1; }
 
 .ag-add {
   position: absolute;
@@ -3854,3 +3857,33 @@ body.modo-consultorio:not(.visao-prontuarios) #cardListaPacientes { display: non
 #resumoSaidasLista li { align-items: center; }
 #formResumoSaida input[type="text"] { flex: 2 1 220px; }
 #formResumoSaida input[type="number"] { flex: 1 1 140px; }
+
+/* ==================== CONSULTÓRIO: RESUMO DO MÊS ==================== */
+.kpi-card.highlight-amber { border-left-color: var(--warning); }
+.kpi-card.highlight-amber strong { color: var(--warning); }
+.resumo-mes-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.resumo-mes-nav select { width: auto; min-width: 0; padding: 6px 10px; }
+.resumo-mes-nav .btn-outline { min-width: 34px; justify-content: center; font-size: 1.05rem; line-height: 1; }
+.resumo-mes-detalhes { margin-top: 4px; }
+.resumo-mes-detalhes summary { cursor: pointer; font-weight: 600; color: var(--petrol-700); padding: 6px 0; }
+.rm-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
+.rm-tag.faltou { background: var(--danger-bg); color: var(--danger); }
+.rm-tag.desmarcado { background: var(--warning-bg); color: var(--warning); }
+
+/* ==================== CONSULTÓRIO: GOOGLE AGENDA ==================== */
+.ga-aviso { display: flex; flex-direction: column; gap: 2px; background: var(--warning-bg); color: var(--warning); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.88rem; }
+.ga-conexao { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.ga-status { display: flex; align-items: center; gap: 10px; }
+.ga-status > div { display: flex; flex-direction: column; }
+.ga-bolinha { width: 12px; height: 12px; border-radius: 50%; background: #cbd5e1; flex-shrink: 0; }
+.ga-bolinha.on { background: var(--turquoise-500); box-shadow: 0 0 0 4px var(--turquoise-100); }
+.ga-bolinha.erro { background: var(--danger); box-shadow: 0 0 0 4px var(--danger-bg); }
+.ga-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.ga-modos { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 10px; }
+.ga-modos legend { font-weight: 700; color: var(--petrol-800); padding: 0 6px; font-size: 0.92rem; }
+.ga-modo { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.ga-modo input { margin-top: 4px; width: auto; flex-shrink: 0; }
+.ga-modos:disabled .ga-modo { cursor: not-allowed; opacity: 0.65; }
+.ga-tag { font-style: normal; font-size: 0.7rem; font-weight: 700; background: var(--turquoise-50); color: var(--turquoise-600); border-radius: 999px; padding: 1px 8px; margin-left: 4px; }
+.ga-rodape { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+#gaMensagem.text-danger { color: var(--danger); }

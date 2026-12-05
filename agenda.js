@@ -14,7 +14,9 @@
   const COR_SEM_ESP = '#64748b';
   const DIAS_SEMANA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
   const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-  const STATUS_ROTULO = { agendado: 'Agendado', confirmado: 'Confirmado', atendido: 'Atendido', faltou: 'Faltou' };
+  const STATUS_ROTULO = { agendado: 'Agendado', confirmado: 'Confirmado', atendido: 'Atendido', faltou: 'Faltou', desmarcado: 'Desmarcado' };
+  // "Desmarcado" libera o horário: outro paciente pode ser agendado no mesmo lugar
+  const liberaHorario = (g) => g.status === 'desmarcado';
 
   let dataSel = '';            // AAAA-MM-DD exibida na grade
   let mesVisivel = '';         // AAAA-MM exibido no mini calendário
@@ -167,7 +169,7 @@
     const diasComAgenda = new Set();
     const idsVis = new Set(profsExibidos().map((d) => d.id));
     (cacheMes.get(mesVisivel) || []).forEach((g) => {
-      if (idsVis.has(g.profissional_id)) diasComAgenda.add(g.data);
+      if (idsVis.has(g.profissional_id) && !liberaHorario(g)) diasComAgenda.add(g.data);
     });
 
     const diasNoMes = new Date(a, m, 0).getDate();
@@ -224,7 +226,12 @@
     const doDia = agendamentosDoDia(dataSel).filter((g) => profs.some((p) => p.id === g.profissional_id));
     const horas = [...new Set([...slotsBase(), ...doDia.map((g) => g.hora)])].sort();
     const porCelula = new Map();
-    doDia.forEach((g) => porCelula.set(`${g.profissional_id}|${g.hora}`, g));
+    // Um agendamento ativo sempre aparece no lugar de um desmarcado do mesmo horário
+    doDia.forEach((g) => {
+      const chave = `${g.profissional_id}|${g.hora}`;
+      const atual = porCelula.get(chave);
+      if (!atual || (liberaHorario(atual) && !liberaHorario(g))) porCelula.set(chave, g);
+    });
     const agendar = podeAgendar();
     const passado = dataSel < hoje();
 
@@ -256,8 +263,11 @@
                   <button type="button" class="ag-card-nome" data-paciente="${esc(g.paciente_id || '')}">${esc(g.paciente_nome)}</button>
                   ${ok ? `<span class="ag-check" title="${STATUS_ROTULO[g.status]}">✓</span>` : ''}
                 </div>
-                <small class="ag-card-info">${esc(g.especialidade || 'Sem especialidade')}${g.status === 'faltou' ? ' • FALTOU' : g.status === 'atendido' ? ' • Atendido' : ''}${pend ? ' • Cadastro pendente' : ''}</small>
+                <small class="ag-card-info">${esc(g.especialidade || 'Sem especialidade')}${g.status === 'faltou' ? ' • FALTOU' : g.status === 'desmarcado' ? ' • DESMARCADO' : g.status === 'atendido' ? ' • Atendido' : ''}${pend ? ' • Cadastro pendente' : ''}</small>
               </div>
+              ${liberaHorario(g) && agendar && !passado
+                ? `<button type="button" class="ag-add ag-add-mini" data-prof="${esc(p.id)}" data-hora="${h}" aria-label="Agendar ${h} com ${esc(p.nome)} (horário desmarcado)" title="Horário livre: agendar outro paciente">+</button>`
+                : ''}
             </div>`;
         } else {
           html += `<div class="ag-cel ag-slot ag-livre">${
@@ -488,6 +498,7 @@
       await Promise.all([...meses].map((ym) => carregarMes(ym, true)));
       if (window.ProntuarioModule) window.ProntuarioModule.renderizarListaPacientes();
       desenhar();
+      avisarAlteracao();
     } catch (err) {
       mostrarErro(err.message || 'Erro ao salvar o agendamento.');
     } finally {
@@ -505,9 +516,15 @@
       fecharModal();
       await carregarMes(mesDe(g.data), true);
       desenhar();
+      avisarAlteracao();
     } catch (err) {
       mostrarErro(err.message || 'Erro ao excluir.');
     }
+  }
+
+  // Outros módulos (ex.: Resumo do mês do Consultório) recalculam ao saber que a agenda mudou
+  function avisarAlteracao() {
+    window.dispatchEvent(new CustomEvent('dopin:agenda-alterada'));
   }
 
   // ---------- eventos ----------

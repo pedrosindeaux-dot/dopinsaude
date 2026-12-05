@@ -210,7 +210,9 @@ const snapshotAtendimento = (row) =>
   Object.fromEntries(CAMPOS_EDITAVEIS_ATENDIMENTO.map((c) => [c, row?.[c] ?? null]));
 
 // ==================== AGENDA ====================
-const STATUS_AGENDAMENTO = ['agendado', 'confirmado', 'atendido', 'faltou'];
+const STATUS_AGENDAMENTO = ['agendado', 'confirmado', 'atendido', 'faltou', 'desmarcado'];
+// Status que liberam o horário (não contam como ocupação da grade)
+const STATUS_LIBERA_HORARIO = ['cancelado', 'desmarcado'];
 const dataValida = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
 const horaValida = (h) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(h || ''));
 const podeAgendar = (perfil) => perfil === 'Administração' || perfil === 'Recepção';
@@ -264,7 +266,7 @@ async function validarAgendamento(env, cid, b) {
 async function conflitoAgendamento(env, cid, dados, ignorarId = '') {
   return env.DB.prepare(
     `SELECT id, paciente_nome FROM agendamentos
-     WHERE clinica_id = ? AND profissional_id = ? AND data = ? AND hora = ? AND status <> 'cancelado' AND id <> ? LIMIT 1`
+     WHERE clinica_id = ? AND profissional_id = ? AND data = ? AND hora = ? AND status NOT IN ('cancelado', 'desmarcado') AND id <> ? LIMIT 1`
   ).bind(cid, dados.profissional_id, dados.data, dados.hora, ignorarId).first();
 }
 
@@ -804,6 +806,188 @@ async function lerVerificacaoAsaas(env) {
   }
 }
 
+// ==================== GOOGLE AGENDA (INTEGRAÇÃO OPCIONAL) ====================
+// A agenda do DôPin continua sendo a principal. Com a conta Google conectada e o modo "espelhar",
+// cada agendamento criado, alterado ou excluído aqui é copiado (só de ida) para o Google Agenda.
+// Variáveis do Worker (Cloudflare → Workers → dopinsaude-api → Settings → Variables and Secrets):
+//   GOOGLE_CLIENT_ID (texto) · GOOGLE_CLIENT_SECRET (Secret)
+//   GOOGLE_REDIRECT_URI (opcional; padrão: https://<este worker>/google/callback)
+// O refresh token fica no D1 (tabela google_agenda) cifrado com AES-GCM (chave derivada do JWT_SECRET).
+const GOOGLE_ESCOPOS = 'openid email https://www.googleapis.com/auth/calendar.events';
+const GOOGLE_FUSO = 'America/Sao_Paulo';
+const GOOGLE_SYNC_LOTE = 20;     // agendamentos por chamada de "Sincronizar agora" (limite de subrequisições)
+const GOOGLE_SYNC_DIAS = 90;     // sincronização completa: de hoje até 90 dias à frente
+const googleTokensCache = new Map(); // clinica_id → { token, exp }
+
+const googleConfigurado = (env) => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+const googleRedirectUri = (env, url) => env.GOOGLE_REDIRECT_URI || `${url.origin}/google/callback`;
+const segredoEstadoGoogle = (env) => `${env.JWT_SECRET}:google-oauth`;
+
+const bytesParaB64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+const b64ParaBytes = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+
+async function chaveCriptoGoogle(env) {
+  const bruto = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`google-agenda:${env.JWT_SECRET}`));
+  return crypto.subtle.importKey('raw', bruto, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+async function cifrarGoogle(env, texto) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await chaveCriptoGoogle(env), new TextEncoder().encode(texto));
+  return `${bytesParaB64(iv)}.${bytesParaB64(ct)}`;
+}
+
+async function decifrarGoogle(env, guardado) {
+  const [iv, ct] = String(guardado || '').split('.');
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ParaBytes(iv) }, await chaveCriptoGoogle(env), b64ParaBytes(ct));
+  return new TextDecoder().decode(pt);
+}
+
+// Confere um token assinado (mesmo formato do JWT de sessão) com um segredo específico
+async function verificarAssinaturaToken(token, secret) {
+  const partes = String(token || '').split('.');
+  if (partes.length !== 3) return null;
+  try {
+    const [header, body, sig] = partes;
+    const chave = await crypto.subtle.importKey(
+      'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']
+    );
+    const ok = await crypto.subtle.verify(
+      'HMAC', chave, Uint8Array.from(base64UrlDecode(sig), (c) => c.charCodeAt(0)), new TextEncoder().encode(`${header}.${body}`)
+    );
+    if (!ok) return null;
+    const payload = JSON.parse(base64UrlDecode(body));
+    if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+async function lerGoogle(env, cid) {
+  try {
+    return await env.DB.prepare('SELECT * FROM google_agenda WHERE clinica_id = ?').bind(cid).first();
+  } catch {
+    return null; // tabela ainda não criada: integração desligada
+  }
+}
+
+async function marcarSyncGoogle(env, cid, erro) {
+  try {
+    await env.DB.prepare(
+      `UPDATE google_agenda SET ultimo_erro = ?, ultima_sincronizacao = CASE WHEN ? IS NULL THEN datetime('now') ELSE ultima_sincronizacao END,
+         atualizado_em = datetime('now') WHERE clinica_id = ?`
+    ).bind(erro ? String(erro).slice(0, 300) : null, erro ? String(erro) : null, cid).run();
+  } catch { /* não interrompe a agenda */ }
+}
+
+async function googleAccessToken(env, cfg) {
+  const emCache = googleTokensCache.get(cfg.clinica_id);
+  if (emCache && emCache.exp > Date.now() + 60000) return emCache.token;
+  const refresh = await decifrarGoogle(env, cfg.refresh_token);
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: env.GOOGLE_CLIENT_ID,
+      client_secret: env.GOOGLE_CLIENT_SECRET,
+      refresh_token: refresh,
+      grant_type: 'refresh_token'
+    })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) {
+    if (j.error === 'invalid_grant') {
+      // Acesso revogado/expirado no Google: volta para a agenda interna e pede nova conexão
+      const msg = 'O acesso ao Google Agenda foi revogado ou expirou. Conecte a conta novamente.';
+      await env.DB.prepare(
+        "UPDATE google_agenda SET refresh_token = NULL, modo = 'interna', ultimo_erro = ?, atualizado_em = datetime('now') WHERE clinica_id = ?"
+      ).bind(msg, cfg.clinica_id).run();
+      googleTokensCache.delete(cfg.clinica_id);
+      const e = new Error(msg);
+      e.revogado = true;
+      throw e;
+    }
+    throw new Error(`O Google recusou a renovação do acesso (${j.error || r.status}).`);
+  }
+  googleTokensCache.set(cfg.clinica_id, { token: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3000) * 1000 });
+  return j.access_token;
+}
+
+// ID fixo do evento no Google (base32hex: 0-9 e a-v) — o mesmo agendamento sempre atualiza o mesmo evento
+async function googleEventoId(agendamentoId) {
+  return `dopin${(await sha256Hex(`dopin:${agendamentoId}`)).slice(0, 40)}`;
+}
+
+function horarioMaisMinutos(data, hora, minutos) {
+  const [a, m, d] = String(data).split('-').map(Number);
+  const [hh, mm] = String(hora).split(':').map(Number);
+  return new Date(Date.UTC(a, m - 1, d, hh, mm + Number(minutos || 30))).toISOString().slice(0, 19);
+}
+
+function eventoGoogle(ag) {
+  const rotulo = { confirmado: 'Confirmado', atendido: 'Atendido', faltou: 'Faltou' }[ag.status];
+  const descricao = [
+    ag.especialidade ? `Atendimento: ${ag.especialidade}` : '',
+    rotulo ? `Status: ${rotulo}` : 'Status: Agendado',
+    ag.observacao ? `Observação: ${ag.observacao}` : '',
+    '',
+    'Agendamento do DôPin Saúde. Altere pelo DôPin para manter as duas agendas iguais.'
+  ].filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== '')).join('\n');
+  return {
+    summary: `${ag.paciente_nome}${rotulo ? ` (${rotulo})` : ''}`,
+    description: descricao,
+    start: { dateTime: `${ag.data}T${ag.hora}:00`, timeZone: GOOGLE_FUSO },
+    end: { dateTime: horarioMaisMinutos(ag.data, ag.hora, ag.duracao_min), timeZone: GOOGLE_FUSO },
+    status: 'confirmed',
+    extendedProperties: { private: { dopin_agendamento_id: String(ag.id) } }
+  };
+}
+
+// Espelha um agendamento no Google. acao: 'salvar' | 'excluir'. Retorna 'ignorado' | 'enviado' | 'removido'.
+async function googleEspelharAgendamento(env, cid, ag, acao = 'salvar', { cfg = null, registrar = true } = {}) {
+  const conf = cfg || (await lerGoogle(env, cid));
+  if (!conf?.refresh_token || conf.modo !== 'espelhar' || !googleConfigurado(env) || !ag?.id) return 'ignorado';
+  try {
+    const token = await googleAccessToken(env, conf);
+    const base = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(conf.calendar_id || 'primary')}/events`;
+    const evId = await googleEventoId(ag.id);
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    let resultado;
+
+    if (acao === 'excluir' || STATUS_LIBERA_HORARIO.includes(ag.status)) {
+      const r = await fetch(`${base}/${evId}?sendUpdates=none`, { method: 'DELETE', headers });
+      if (!r.ok && r.status !== 404 && r.status !== 410) {
+        const j = await r.json().catch(() => ({}));
+        throw new Error(`Google Agenda: ${j?.error?.message || `erro ${r.status}`} (ao remover evento).`);
+      }
+      resultado = 'removido';
+    } else {
+      const evento = eventoGoogle(ag);
+      let r = await fetch(`${base}/${evId}?sendUpdates=none`, { method: 'PUT', headers, body: JSON.stringify(evento) });
+      if (r.status === 404) {
+        r = await fetch(`${base}?sendUpdates=none`, { method: 'POST', headers, body: JSON.stringify({ id: evId, ...evento }) });
+      }
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        throw new Error(`Google Agenda: ${j?.error?.message || `erro ${r.status}`}.`);
+      }
+      resultado = 'enviado';
+    }
+    if (registrar) await marcarSyncGoogle(env, cid, null);
+    return resultado;
+  } catch (e) {
+    if (registrar && !e.revogado) await marcarSyncGoogle(env, cid, e.message);
+    throw e;
+  }
+}
+
+// Roda em segundo plano (não atrasa a resposta da agenda; falhas ficam em google_agenda.ultimo_erro)
+function agendarEspelhoGoogle(ctx, env, cid, ag, acao = 'salvar') {
+  const tarefa = googleEspelharAgendamento(env, cid, ag, acao).catch(() => {});
+  if (ctx?.waitUntil) ctx.waitUntil(tarefa);
+}
+
 // ==================== ROUTER PRINCIPAL ====================
 export default {
   // Cron Trigger (configurado no painel do Worker): verificação diária da chave do Asaas
@@ -811,7 +995,7 @@ export default {
     ctx.waitUntil(verificarChaveAsaas(env, 'agendada'));
   },
 
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: obterHeadersCors(request, null) });
     }
@@ -1166,6 +1350,60 @@ export default {
       return responderJson(request, { status: 'ok', clinica_id: clinicaAlvo, is_exempt: novo === 1 });
     }
 
+    // 3F. GOOGLE AGENDA — retorno da autorização (o Google redireciona o navegador para cá)
+    if (path === '/google/callback' && request.method === 'GET') {
+      const estado = await verificarAssinaturaToken(url.searchParams.get('state'), segredoEstadoGoogle(env));
+      const voltar = (situacao, mensagem = '') => {
+        const origem = ORIGENS_PERMITIDAS.includes(estado?.origem) ? estado.origem : ORIGENS_PERMITIDAS[0];
+        const destino = new URL('/', origem);
+        destino.searchParams.set('google', situacao);
+        if (mensagem) destino.searchParams.set('google_msg', String(mensagem).slice(0, 200));
+        return Response.redirect(destino.toString(), 302);
+      };
+      if (!estado || estado.tipo !== 'google_oauth' || !estado.cid || Math.floor(Date.now() / 1000) - Number(estado.iat || 0) > 900) {
+        return voltar('erro', 'O link de autorização expirou. Clique em "Conectar conta Google" de novo.');
+      }
+      if (url.searchParams.get('error')) return voltar('cancelado', 'A autorização foi cancelada na tela do Google.');
+      if (!googleConfigurado(env)) return voltar('erro', 'A integração com o Google ainda não foi configurada no servidor.');
+      const clinicaOk = await env.DB.prepare('SELECT id FROM clinicas WHERE id = ?').bind(estado.cid).first();
+      if (!clinicaOk) return voltar('erro', 'Conta não encontrada.');
+
+      const rTok = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code: url.searchParams.get('code') || '',
+          client_id: env.GOOGLE_CLIENT_ID,
+          client_secret: env.GOOGLE_CLIENT_SECRET,
+          redirect_uri: googleRedirectUri(env, url),
+          grant_type: 'authorization_code'
+        })
+      });
+      const tok = await rTok.json().catch(() => ({}));
+      if (!rTok.ok || !tok.access_token) {
+        return voltar('erro', `O Google não confirmou a autorização (${tok.error_description || tok.error || rTok.status}).`);
+      }
+      if (!String(tok.scope || '').includes('calendar.events')) {
+        return voltar('erro', 'É preciso marcar a permissão de acesso ao Google Agenda na tela do Google.');
+      }
+      if (!tok.refresh_token) {
+        return voltar('erro', 'O Google não liberou o acesso contínuo. Remova o DôPin em myaccount.google.com/permissions e conecte de novo.');
+      }
+      let email = '';
+      try { email = JSON.parse(base64UrlDecode(String(tok.id_token || '').split('.')[1] || '')).email || ''; } catch { /* sem e-mail */ }
+
+      await env.DB.prepare(
+        `INSERT INTO google_agenda (clinica_id, usuario_id, email, refresh_token, calendar_id, modo, ultimo_erro, conectado_em, atualizado_em)
+         VALUES (?, ?, ?, ?, 'primary', 'interna', NULL, datetime('now'), datetime('now'))
+         ON CONFLICT(clinica_id) DO UPDATE SET usuario_id = excluded.usuario_id, email = excluded.email,
+           refresh_token = excluded.refresh_token, ultimo_erro = NULL, conectado_em = excluded.conectado_em,
+           atualizado_em = excluded.atualizado_em`
+      ).bind(estado.cid, estado.uid || null, String(email).slice(0, 200), await cifrarGoogle(env, tok.refresh_token)).run();
+      googleTokensCache.set(estado.cid, { token: tok.access_token, exp: Date.now() + (Number(tok.expires_in) || 3000) * 1000 });
+      await registrarLog(env, estado.cid, estado.uid, 'GOOGLE_AGENDA_CONECTADO', email);
+      return voltar('conectado');
+    }
+
     // ==================== ROTAS PROTEGIDAS ====================
     const sessao = await autenticarRequisicao(request, env);
     if (!sessao) {
@@ -1480,7 +1718,7 @@ export default {
           'documentos_emitidos', 'documentos', 'evolucoes_clinicas', 'prontuarios', 'planos_tratamento', 'procedimentos_paciente',
           'pagamentos_pacientes', 'atendimentos', 'agendamentos', 'solicitacoes_edicao', 'pagamentos_funcionarios', 'funcionarios',
           'caixa_movimentos', 'saidas', 'pagamentos_dentistas', 'banco_medicamentos', 'pacientes', 'especialidades',
-          'taxas_pagamento', 'categorias_saida', 'assinaturas', 'logs_auditoria', 'usuarios'
+          'taxas_pagamento', 'categorias_saida', 'assinaturas', 'google_agenda', 'logs_auditoria', 'usuarios'
         ];
         const { results: existentes } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
         const nomes = new Set(existentes.map((t) => t.name));
@@ -2655,6 +2893,124 @@ export default {
       return responderJson(request, { status: 'ok' });
     }
 
+    // 8D. GOOGLE AGENDA (opcional) — só a Administração (no Consultório, o próprio profissional)
+    if (path.startsWith('/google/')) {
+      if (sessao.perfil !== 'Administração') {
+        return responderJson(request, { erro: 'Apenas a Administração pode configurar a integração com o Google Agenda.' }, 403);
+      }
+      const cfg = await lerGoogle(env, cid);
+      const conectado = Boolean(cfg?.refresh_token);
+
+      if (path === '/google/status' && request.method === 'GET') {
+        return responderJson(request, {
+          status: 'ok',
+          configurado: googleConfigurado(env),
+          conectado,
+          email: cfg?.email || '',
+          modo: conectado && cfg.modo === 'espelhar' ? 'espelhar' : 'interna',
+          conectado_em: cfg?.conectado_em || null,
+          ultima_sincronizacao: cfg?.ultima_sincronizacao || null,
+          ultimo_erro: cfg?.ultimo_erro || null,
+          redirect_uri: googleRedirectUri(env, url)
+        });
+      }
+
+      if (path === '/google/conectar' && request.method === 'POST') {
+        if (!googleConfigurado(env)) {
+          return responderJson(request, {
+            erro: 'Integração ainda não configurada no servidor: faltam GOOGLE_CLIENT_ID e/ou GOOGLE_CLIENT_SECRET no Worker.'
+          }, 503);
+        }
+        const origemReq = request.headers.get('Origin') || '';
+        const state = await assinarToken({
+          tipo: 'google_oauth',
+          cid,
+          uid: sessao.usuario_id,
+          origem: ORIGENS_PERMITIDAS.includes(origemReq) ? origemReq : ORIGENS_PERMITIDAS[0],
+          iat: Math.floor(Date.now() / 1000)
+        }, segredoEstadoGoogle(env));
+        const auth = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+        auth.search = new URLSearchParams({
+          client_id: env.GOOGLE_CLIENT_ID,
+          redirect_uri: googleRedirectUri(env, url),
+          response_type: 'code',
+          scope: GOOGLE_ESCOPOS,
+          access_type: 'offline',
+          prompt: 'consent',
+          include_granted_scopes: 'true',
+          state
+        }).toString();
+        return responderJson(request, { status: 'ok', url: auth.toString() });
+      }
+
+      if (path === '/google/preferencia' && request.method === 'PUT') {
+        const b = await request.json().catch(() => null);
+        const modo = b?.modo === 'espelhar' ? 'espelhar' : b?.modo === 'interna' ? 'interna' : null;
+        if (!modo) return responderJson(request, { erro: 'Modo inválido.' }, 400);
+        if (modo === 'espelhar' && !conectado) {
+          return responderJson(request, { erro: 'Conecte sua conta Google antes de ativar o espelhamento.' }, 400);
+        }
+        if (cfg) {
+          await env.DB.prepare("UPDATE google_agenda SET modo = ?, atualizado_em = datetime('now') WHERE clinica_id = ?").bind(modo, cid).run();
+          await registrarLog(env, cid, sessao.usuario_id, 'GOOGLE_AGENDA_MODO', modo);
+        }
+        return responderJson(request, { status: 'ok', modo });
+      }
+
+      if (path === '/google/sincronizar' && request.method === 'POST') {
+        if (!conectado || cfg.modo !== 'espelhar') {
+          return responderJson(request, { erro: 'Ative "Espelhar no Google Agenda" para sincronizar.' }, 400);
+        }
+        const b = await request.json().catch(() => ({}));
+        const offset = inteiroEntre(b?.offset, 0, 0, 1000000);
+        const inicio = dataHojeBrasilia();
+        const fim = somarDiasISO(inicio, GOOGLE_SYNC_DIAS);
+        const filtro = "clinica_id = ? AND data BETWEEN ? AND ? AND status <> 'cancelado'";
+        const total = Number((await env.DB.prepare(`SELECT COUNT(*) AS n FROM agendamentos WHERE ${filtro}`).bind(cid, inicio, fim).first())?.n || 0);
+        const { results: lote } = await env.DB.prepare(
+          `SELECT * FROM agendamentos WHERE ${filtro} ORDER BY data, hora, id LIMIT ? OFFSET ?`
+        ).bind(cid, inicio, fim, GOOGLE_SYNC_LOTE, offset).all();
+
+        let enviados = 0, removidos = 0, falhas = 0, erro = '';
+        for (const ag of lote || []) {
+          try {
+            const r = await googleEspelharAgendamento(env, cid, ag, 'salvar', { cfg, registrar: false });
+            if (r === 'enviado') enviados++;
+            else if (r === 'removido') removidos++;
+          } catch (e) {
+            falhas++;
+            erro = e.message;
+            if (e.revogado) break;
+          }
+        }
+        await marcarSyncGoogle(env, cid, falhas ? erro : null);
+        const processados = offset + (lote?.length || 0);
+        return responderJson(request, {
+          status: 'ok', total, processados, restantes: Math.max(0, total - processados),
+          enviados, removidos, falhas, erro, periodo: { inicio, fim }
+        });
+      }
+
+      if (path === '/google/conexao' && request.method === 'DELETE') {
+        if (cfg?.refresh_token) {
+          try {
+            const refresh = await decifrarGoogle(env, cfg.refresh_token);
+            await fetch('https://oauth2.googleapis.com/revoke', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: new URLSearchParams({ token: refresh })
+            });
+          } catch { /* desconecta mesmo assim */ }
+        }
+        await env.DB.prepare('DELETE FROM google_agenda WHERE clinica_id = ?').bind(cid).run().catch(() => {});
+        googleTokensCache.delete(cid);
+        await registrarLog(env, cid, sessao.usuario_id, 'GOOGLE_AGENDA_DESCONECTADO', cfg?.email || '');
+        return responderJson(request, { status: 'ok' });
+      }
+
+      return responderJson(request, { erro: 'Rota do Google Agenda não encontrada.' }, 404);
+    }
+
     // 8C. AGENDA
     //  • Administração e Recepção: veem tudo, criam, editam e excluem.
     //  • Profissional: vê SOMENTE os próprios agendamentos (filtro feito aqui no servidor).
@@ -2688,7 +3044,7 @@ export default {
       if (val.erro) return responderJson(request, { erro: val.erro }, val.status);
       const d = val.dados;
 
-      const conflito = await conflitoAgendamento(env, cid, d);
+      const conflito = STATUS_LIBERA_HORARIO.includes(d.status) ? null : await conflitoAgendamento(env, cid, d);
       if (conflito) {
         return responderJson(request, { erro: `Horário ocupado: ${d.hora} já está agendado para ${conflito.paciente_nome} com este profissional.` }, 409);
       }
@@ -2707,6 +3063,7 @@ export default {
         }
         throw e;
       }
+      agendarEspelhoGoogle(ctx, env, cid, { id, ...d });
       return responderJson(request, { status: 'ok', id }, 201);
     }
 
@@ -2724,6 +3081,7 @@ export default {
         await env.DB.prepare('DELETE FROM agendamentos WHERE id = ? AND clinica_id = ?').bind(agId, cid).run();
         await registrarLog(env, cid, sessao.usuario_id, 'AGENDAMENTO_EXCLUIDO',
           `${atual.data} ${atual.hora} — ${atual.paciente_nome} (prof. ${atual.profissional_id})`);
+        agendarEspelhoGoogle(ctx, env, cid, atual, 'excluir');
         return responderJson(request, { status: 'ok' });
       }
 
@@ -2731,7 +3089,7 @@ export default {
       const val = await validarAgendamento(env, cid, { ...atual, ...b });
       if (val.erro) return responderJson(request, { erro: val.erro }, val.status);
       const d = val.dados;
-      const conflito = await conflitoAgendamento(env, cid, d, agId);
+      const conflito = STATUS_LIBERA_HORARIO.includes(d.status) ? null : await conflitoAgendamento(env, cid, d, agId);
       if (conflito) {
         return responderJson(request, { erro: `Horário ocupado: ${d.hora} já está agendado para ${conflito.paciente_nome} com este profissional.` }, 409);
       }
@@ -2748,6 +3106,7 @@ export default {
         }
         throw e;
       }
+      agendarEspelhoGoogle(ctx, env, cid, { id: agId, ...d });
       return responderJson(request, { status: 'ok' });
     }
 

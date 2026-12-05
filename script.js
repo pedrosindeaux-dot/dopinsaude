@@ -848,6 +848,8 @@ function encerrarSessao() {
   window.sessaoAtual = null;
   window.AgendaModule?.limpar();
   window.BillingModule?.limpar();
+  window.GoogleAgendaModule?.limpar();
+  window.ConsultorioModule?.limpar();
   if (document.getElementById('mEditId')?.value) sairModoEdicaoMapa();
   window.clinicLogoDataUrl = null;
   aplicarModalidade('clinica');
@@ -919,6 +921,7 @@ function ativarAba(tabName) {
   if (tabName === 'resumo' && window.ConsultorioModule) window.ConsultorioModule.aoAtivarResumo();
   if (tabName === 'agenda' && window.AgendaModule) window.AgendaModule.aoAtivar();
   if (tabName === 'master-conta' && window.MasterContaModule) window.MasterContaModule.carregar();
+  if (tabName === 'config') window.GoogleAgendaModule?.carregar();
 }
 
 function configurarModalSenha() {

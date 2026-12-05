@@ -33,14 +33,31 @@
     document.querySelectorAll(SELETOR_TABELAS).forEach(rotularTabela);
   }
 
-  // Re-rotula sempre que o conteúdo das tabelas é re-renderizado pelos módulos
+  // Re-rotula só as tabelas que mudaram (antes, qualquer mudança na tela re-rotulava todas)
   let agendado = false;
-  function agendarRotulagem() {
-    if (agendado) return;
+  const pendentes = new Set();
+  function agendarRotulagem(mutacoes) {
+    for (const m of mutacoes) {
+      const alvo = m.target;
+      if (!alvo || alvo.nodeType !== 1) continue;
+      const tabela = alvo.closest('table');
+      if (tabela) {
+        if (tabela.matches(SELETOR_TABELAS)) pendentes.add(tabela);
+        continue;
+      }
+      m.addedNodes.forEach((n) => {
+        if (n.nodeType !== 1) return;
+        if (n.matches(SELETOR_TABELAS)) pendentes.add(n);
+        else if (n.firstElementChild) n.querySelectorAll(SELETOR_TABELAS).forEach((t) => pendentes.add(t));
+      });
+    }
+    if (agendado || pendentes.size === 0) return;
     agendado = true;
     requestAnimationFrame(() => {
       agendado = false;
-      rotularTudo();
+      const lista = [...pendentes];
+      pendentes.clear();
+      lista.forEach((t) => { if (t.isConnected) rotularTabela(t); });
     });
   }
 

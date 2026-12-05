@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261201c" />
+  <link rel="stylesheet" href="style.css?v=20261204a" />
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
@@ -921,6 +921,53 @@
               <small>Faturado − saídas</small>
             </div>
           </div>
+        </div>
+
+        <!-- Resumo do mês: faturamento e situação da agenda (atendidos, desmarcados, faltosos) -->
+        <div class="card" id="cardResumoMes">
+          <div class="card-header">
+            <h2><i data-lucide="calendar-range"></i> Resumo do mês</h2>
+            <div class="resumo-mes-nav">
+              <button type="button" class="btn btn-sm btn-outline" id="resumoMesAnterior" aria-label="Mês anterior" title="Mês anterior">‹</button>
+              <select id="resumoMesSel" aria-label="Mês"></select>
+              <select id="resumoAnoSel" aria-label="Ano"></select>
+              <button type="button" class="btn btn-sm btn-outline" id="resumoMesProximo" aria-label="Próximo mês" title="Próximo mês">›</button>
+              <button type="button" class="btn btn-sm btn-texto" id="resumoMesAtual">Mês atual</button>
+            </div>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card highlight-green">
+              <span>Faturamento do mês</span>
+              <strong id="rmFaturamento">R$ 0,00</strong>
+              <small id="rmFaturamentoInfo">0 lançamentos</small>
+            </div>
+            <div class="kpi-card highlight-blue">
+              <span>Atendidos</span>
+              <strong id="rmAtendidos">0</strong>
+              <small id="rmAtendidosInfo">Agendamentos marcados como Atendido</small>
+            </div>
+            <div class="kpi-card highlight-amber">
+              <span>Desmarcados</span>
+              <strong id="rmDesmarcados">0</strong>
+              <small id="rmDesmarcadosInfo">Agendamentos desmarcados</small>
+            </div>
+            <div class="kpi-card highlight-red">
+              <span>Faltosos</span>
+              <strong id="rmFaltosos">0</strong>
+              <small id="rmFaltososInfo">Pacientes que faltaram</small>
+            </div>
+          </div>
+          <p id="rmAviso" class="hint hidden"></p>
+          <details class="resumo-mes-detalhes" id="rmDetalhes">
+            <summary>Ver pacientes desmarcados e faltosos</summary>
+            <div class="table-responsive">
+              <table>
+                <thead><tr><th>Data</th><th>Hora</th><th>Paciente</th><th>Situação</th></tr></thead>
+                <tbody id="rmListaBody"></tbody>
+              </table>
+            </div>
+          </details>
+          <p class="hint" style="margin-top:10px;">O faturamento soma os atendimentos lançados no mês. Os contadores seguem o status de cada agendamento na Agenda (Atendido, Desmarcado ou Faltou) e se atualizam sozinhos quando o status muda.</p>
         </div>
 
         <div class="card">
@@ -2244,6 +2291,7 @@
             <option value="confirmado">Confirmado</option>
             <option value="atendido">Atendido</option>
             <option value="faltou">Faltou</option>
+            <option value="desmarcado">Desmarcado (libera o horário)</option>
           </select>
         </div>
 
@@ -2295,20 +2343,20 @@
     </div>
   </div>
 
-  <script src="api.js?v=20261203a"></script>
+  <script src="api.js?v=20261204a"></script>
   <script src="billing.js?v=20261201c"></script>
   <script src="medicamentos.js?v=20261201c"></script>
   <script src="pdf-documentos.js?v=20261201c"></script>
   <script src="documentos.js?v=20261201c"></script>
   <script src="prontuario.js?v=20261201c"></script>
-  <script src="agenda.js?v=20261201c"></script>
+  <script src="agenda.js?v=20261204a"></script>
   <script src="financeiro.js?v=20261201c"></script>
   <script src="master-conta.js?v=20261201c"></script>
   <script src="master-precos.js?v=20261201c"></script>
   <script src="master-excluir.js?v=20261201c"></script>
   <script src="master-importar.js?v=20261203a"></script>
-  <script src="consultorio.js?v=20261201c"></script>
-  <script src="script.js?v=20261201c"></script>
+  <script src="consultorio.js?v=20261204a"></script>
+  <script src="script.js?v=20261204a"></script>
   <script src="responsive.js?v=20261201c"></script>
 </body>
 </html>

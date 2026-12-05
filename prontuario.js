@@ -572,9 +572,28 @@
   }
 
   // ==================== LISTA DE PACIENTES ====================
+  // Desempenho: com milhares de pacientes, a lista só é desenhada com a aba aberta e em partes
+  // (LOTE_LISTA por vez, "Mostrar mais" / rolagem). A busca e os filtros continuam valendo para todos.
+  const LOTE_LISTA = 100;
+  let limiteLista = LOTE_LISTA;
+  let assinaturaFiltros = '';
+  let observadorMais = null;
+
+  function listaVisivel() {
+    const aba = document.getElementById('tab-pacientes');
+    const view = document.getElementById('viewListaPacientes');
+    return Boolean(aba?.classList.contains('active') && view && !view.classList.contains('hidden'));
+  }
+
+  function mostrarMaisPacientes() {
+    limiteLista += LOTE_LISTA * 2;
+    renderizarListaPacientes();
+  }
+
   function renderizarListaPacientes() {
     const ul = document.getElementById('listaPacientes');
     if (!ul) return;
+    if (!listaVisivel()) return; // aba fechada: desenha ao abrir (ativarAba → renderizarTudo)
     const isProf = window.sessaoAtual?.perfil === 'Profissional';
     const cardCad = document.getElementById('cardCadastroPaciente');
     if (cardCad) cardCad.classList.toggle('hidden', isProf && !document.getElementById('pacEditId').value);
@@ -605,6 +624,11 @@
     }
 
     const f = lerFiltrosPac();
+    const assinatura = JSON.stringify(f);
+    if (assinatura !== assinaturaFiltros) {
+      assinaturaFiltros = assinatura;
+      limiteLista = LOTE_LISTA; // nova busca/filtro: volta ao começo da lista
+    }
     const filtrados = todos.filter((p) => pacientePassaFiltros(p, f, gestao));
     const cont = document.getElementById('contadorPacientesFiltro');
     if (cont) cont.textContent = filtrados.length === todos.length ? `${todos.length} paciente(s)` : `${filtrados.length} de ${todos.length} paciente(s)`;
@@ -614,11 +638,16 @@
       return;
     }
 
-    ul.innerHTML = filtrados
+    const visiveis = filtrados.slice(0, limiteLista);
+    const restantes = filtrados.length - visiveis.length;
+    const perfil = window.sessaoAtual?.perfil;
+    const verContato = podeVerContato();
+    ul.innerHTML = visiveis
       .map((p) => {
+        const saldo = isProf ? 0 : saldoDevedor(p);
         const detalhes = [
           p.cpf ? `CPF: ${window.escapeHTML(p.cpf)}` : 'Sem CPF',
-          podeVerContato() && p.telefone ? `Tel: ${window.escapeHTML(p.telefone)}` : '',
+          verContato && p.telefone ? `Tel: ${window.escapeHTML(p.telefone)}` : '',
           p.alergias ? `⚠️ Alergia: ${window.escapeHTML(p.alergias)}` : ''
         ]
           .filter(Boolean)
@@ -632,10 +661,9 @@
         ].filter(Boolean).join(' • ');
         const tagsExtras = [
           Number(p.procedimentos_abertos) > 0 ? '<span class="status-tag andamento" style="margin-left:6px;">Orçamento em aberto</span>' : '',
-          !isProf && saldoDevedor(p) > 0.009 ? `<span class="status-tag pendente" style="margin-left:6px;">Deve ${window.fmtBRL(saldoDevedor(p))}</span>` : ''
+          saldo > 0.009 ? `<span class="status-tag pendente" style="margin-left:6px;">Deve ${window.fmtBRL(saldo)}</span>` : ''
         ].join('');
 
-        const perfil = window.sessaoAtual?.perfil;
         const pendenteExcl = p.status_exclusao === 'pendente';
         const badgeExcl = pendenteExcl
           ? '<span class="status-tag pendente" style="margin-left:6px;">Exclusão pendente</span>'
@@ -666,7 +694,25 @@
             </div>
           </li>`;
       })
-      .join('');
+      .join('') +
+      (restantes > 0
+        ? `<li class="lista-mais"><button type="button" class="btn btn-outline btn-sm" id="btnMaisPacientes" onclick="ProntuarioModule.mostrarMaisPacientes()">
+             Mostrar mais pacientes (${visiveis.length} de ${filtrados.length})</button>
+             <small class="hint">Dica: use a busca para achar um paciente direto.</small></li>`
+        : '');
+
+    // Ao rolar até o fim, carrega o próximo lote sozinho
+    observadorMais?.disconnect();
+    const btnMais = document.getElementById('btnMaisPacientes');
+    if (btnMais && 'IntersectionObserver' in window) {
+      observadorMais = new IntersectionObserver((entradas) => {
+        if (entradas.some((e) => e.isIntersecting)) {
+          observadorMais.disconnect();
+          mostrarMaisPacientes();
+        }
+      }, { rootMargin: '300px' });
+      observadorMais.observe(btnMais);
+    }
   }
 
   function editarPaciente(pacienteId) {
@@ -1238,6 +1284,7 @@
   window.ProntuarioModule = {
     init,
     renderizarListaPacientes,
+    mostrarMaisPacientes,
     abrirProntuario,
     editarPaciente,
     excluirPaciente,

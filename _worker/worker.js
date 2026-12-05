@@ -210,7 +210,9 @@ const snapshotAtendimento = (row) =>
   Object.fromEntries(CAMPOS_EDITAVEIS_ATENDIMENTO.map((c) => [c, row?.[c] ?? null]));
 
 // ==================== AGENDA ====================
-const STATUS_AGENDAMENTO = ['agendado', 'confirmado', 'atendido', 'faltou'];
+const STATUS_AGENDAMENTO = ['agendado', 'confirmado', 'atendido', 'faltou', 'desmarcado'];
+// Status que liberam o horário (não contam como ocupação da grade)
+const STATUS_LIBERA_HORARIO = ['cancelado', 'desmarcado'];
 const dataValida = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
 const horaValida = (h) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(h || ''));
 const podeAgendar = (perfil) => perfil === 'Administração' || perfil === 'Recepção';
@@ -264,7 +266,7 @@ async function validarAgendamento(env, cid, b) {
 async function conflitoAgendamento(env, cid, dados, ignorarId = '') {
   return env.DB.prepare(
     `SELECT id, paciente_nome FROM agendamentos
-     WHERE clinica_id = ? AND profissional_id = ? AND data = ? AND hora = ? AND status <> 'cancelado' AND id <> ? LIMIT 1`
+     WHERE clinica_id = ? AND profissional_id = ? AND data = ? AND hora = ? AND status NOT IN ('cancelado', 'desmarcado') AND id <> ? LIMIT 1`
   ).bind(cid, dados.profissional_id, dados.data, dados.hora, ignorarId).first();
 }
 
@@ -2688,7 +2690,7 @@ export default {
       if (val.erro) return responderJson(request, { erro: val.erro }, val.status);
       const d = val.dados;
 
-      const conflito = await conflitoAgendamento(env, cid, d);
+      const conflito = STATUS_LIBERA_HORARIO.includes(d.status) ? null : await conflitoAgendamento(env, cid, d);
       if (conflito) {
         return responderJson(request, { erro: `Horário ocupado: ${d.hora} já está agendado para ${conflito.paciente_nome} com este profissional.` }, 409);
       }
@@ -2731,7 +2733,7 @@ export default {
       const val = await validarAgendamento(env, cid, { ...atual, ...b });
       if (val.erro) return responderJson(request, { erro: val.erro }, val.status);
       const d = val.dados;
-      const conflito = await conflitoAgendamento(env, cid, d, agId);
+      const conflito = STATUS_LIBERA_HORARIO.includes(d.status) ? null : await conflitoAgendamento(env, cid, d, agId);
       if (conflito) {
         return responderJson(request, { erro: `Horário ocupado: ${d.hora} já está agendado para ${conflito.paciente_nome} com este profissional.` }, 409);
       }

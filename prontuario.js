@@ -91,11 +91,44 @@
     return (window.db?.pacientes || []).find((p) => p.id !== ignorarId && normalizarCPF(p.cpf) === alvo) || null;
   }
 
+  // ==================== MENOR DE IDADE SEM CPF PRÓPRIO (RESPONSÁVEL) ====================
+  // Idade em anos completos na data de hoje (Brasília). null se a data for inválida ou futura.
+  function calcularIdade(dataISO, hojeIso = window.hojeISO ? window.hojeISO() : new Date().toISOString().slice(0, 10)) {
+    const m = String(dataISO || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const h = String(hojeIso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m || !h) return null;
+    const [ano, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const [hAno, hMes, hDia] = [Number(h[1]), Number(h[2]), Number(h[3])];
+    if (ano < 1900 || dataISO > hojeIso) return null;
+    let idade = hAno - ano;
+    if (hMes < mes || (hMes === mes && hDia < dia)) idade -= 1;
+    return idade;
+  }
+
+  const isMenorDeIdade = (dataISO) => {
+    const idade = calcularIdade(dataISO);
+    return idade !== null && idade < 18;
+  };
+
+  // Mesma regra do backend (precisaResponsavel no Worker)
+  const precisaResponsavel = (dados) => isMenorDeIdade(dados?.data_nascimento) && !normalizarCPF(dados?.cpf);
+
   function camposPendentes(dados) {
-    return CAMPOS_OBRIGATORIOS_CADASTRO.filter(({ campo }) => {
-      if (campo === 'cpf') return !cpfValido(dados.cpf);
+    const pend = CAMPOS_OBRIGATORIOS_CADASTRO.filter(({ campo }) => {
+      if (campo === 'cpf') {
+        // Menor sem CPF próprio: o CPF do responsável (com o parentesco) cumpre a exigência
+        if (precisaResponsavel(dados)) return false;
+        return !cpfValido(dados.cpf);
+      }
       return !String(dados[campo] || '').trim();
     });
+    if (precisaResponsavel(dados)) {
+      if (!cpfValido(dados.responsavel_cpf)) pend.push({ campo: 'responsavel_cpf', rotulo: 'CPF do responsável' });
+      if (!String(dados.responsavel_parentesco || '').trim()) {
+        pend.push({ campo: 'responsavel_parentesco', rotulo: 'Grau de parentesco do responsável' });
+      }
+    }
+    return pend;
   }
 
   const calcularStatusCadastro = (dados) => (camposPendentes(dados).length === 0 ? 'completo' : 'pendente');
@@ -258,6 +291,18 @@
   function init() {
     document.querySelectorAll('.input-cpf').forEach(aplicarMascaraCPF);
     configurarFiltrosPacientes();
+
+    // Menor de idade sem CPF: campos do responsável aparecem/somem conforme idade e CPF
+    ['pacNascimento', 'pacCpf'].forEach((id) => {
+      const campo = document.getElementById(id);
+      campo?.addEventListener('input', atualizarCamposResponsavel);
+      campo?.addEventListener('change', atualizarCamposResponsavel);
+    });
+    document.getElementById('pacRespParentesco')?.addEventListener('change', (e) => {
+      const outro = document.getElementById('pacRespParentescoOutro');
+      outro?.classList.toggle('hidden', e.target.value !== 'Outro');
+      if (e.target.value === 'Outro') outro?.focus();
+    });
     document.getElementById('btnWhatsappPront')?.addEventListener('click', abrirWhatsApp);
     document.getElementById('btnImprimirOrcamento')?.addEventListener('click', imprimirOrcamentoPaciente);
 
@@ -278,9 +323,35 @@
         alergias: document.getElementById('pacAlergias').value.trim(),
         medicamentos_uso: document.getElementById('pacMedicamentos').value.trim(),
         historico_odontologico: document.getElementById('pacHistOdonto').value.trim(),
-        observacoes_anamnese: document.getElementById('pacObsAnamnese').value.trim()
+        observacoes_anamnese: document.getElementById('pacObsAnamnese').value.trim(),
+        responsavel_cpf: '',
+        responsavel_parentesco: ''
       };
       if (!payload.nome) return;
+
+      // Menor de idade sem CPF próprio: CPF do responsável + grau de parentesco.
+      // Fora dessa regra (maior de idade ou com CPF próprio) os dois campos são limpos.
+      if (precisaResponsavel(payload)) {
+        const respCpf = document.getElementById('pacRespCpf').value.trim();
+        const parentesco = lerParentescoForm();
+        if (respCpf && !cpfValido(respCpf)) {
+          alert('CPF do responsável inválido. Confira os 11 dígitos informados.');
+          document.getElementById('pacRespCpf').focus();
+          return;
+        }
+        if (respCpf && !parentesco) {
+          alert('Informe o grau de parentesco do responsável.');
+          document.getElementById('pacRespParentesco').focus();
+          return;
+        }
+        if (!respCpf && parentesco) {
+          alert('Informe o CPF do responsável (ou deixe o parentesco em branco).');
+          document.getElementById('pacRespCpf').focus();
+          return;
+        }
+        payload.responsavel_cpf = respCpf ? formatarCPF(respCpf) : '';
+        payload.responsavel_parentesco = respCpf ? parentesco : '';
+      }
 
       const isProf = !podeVerContato();
       if (isProf) {
@@ -363,24 +434,27 @@
     document.getElementById('buscaPaciente')?.addEventListener('input', renderizarListaPacientes);
 
     // Voltar e Editar a partir do Prontuário
-    document.getElementById('btnVoltarListaPacientes')?.addEventListener('click', () => {
+    document.getElementById('btnVoltarListaPacientes')?.addEventListener('click', () => comTransicao(() => {
       document.getElementById('viewProntuarioPaciente').classList.add('hidden');
       document.getElementById('viewListaPacientes').classList.remove('hidden');
       renderizarListaPacientes();
       window.ConsultorioModule?.marcarNav();
-    });
+    }));
 
     document.getElementById('btnEditarCadastroPront')?.addEventListener('click', () => {
       if (!pacienteAtualId) return;
-      document.getElementById('viewProntuarioPaciente').classList.add('hidden');
-      document.getElementById('viewListaPacientes').classList.remove('hidden');
-      editarPaciente(pacienteAtualId);
+      comTransicao(() => {
+        document.getElementById('viewProntuarioPaciente').classList.add('hidden');
+        document.getElementById('viewListaPacientes').classList.remove('hidden');
+        editarPaciente(pacienteAtualId);
+      });
     });
 
     // Sub-abas internas do Prontuário
     document.querySelectorAll('.subtab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        ativarSubAba(btn.dataset.subtab);
+        if (btn.classList.contains('active')) return;
+        comTransicao(() => ativarSubAba(btn.dataset.subtab));
       });
     });
 
@@ -525,6 +599,56 @@
     document.getElementById('grpPacEmail')?.classList.toggle('hidden', !ver);
   }
 
+  const PARENTESCOS_FIXOS = ['Mãe', 'Pai', 'Responsável Legal', 'Avó', 'Avô', 'Tutor/Curador'];
+
+  function lerParentescoForm() {
+    const sel = document.getElementById('pacRespParentesco')?.value || '';
+    if (sel !== 'Outro') return sel;
+    const outro = document.getElementById('pacRespParentescoOutro')?.value.trim() || '';
+    return outro || 'Outro';
+  }
+
+  function preencherParentescoForm(valor) {
+    const sel = document.getElementById('pacRespParentesco');
+    const outro = document.getElementById('pacRespParentescoOutro');
+    if (!sel || !outro) return;
+    const v = String(valor || '').trim();
+    if (!v || PARENTESCOS_FIXOS.includes(v)) {
+      sel.value = v;
+      outro.value = '';
+    } else {
+      sel.value = 'Outro';
+      outro.value = v === 'Outro' ? '' : v;
+    }
+    outro.classList.toggle('hidden', sel.value !== 'Outro');
+  }
+
+  // Mostra/oculta o bloco do responsável conforme a idade e o CPF digitados.
+  // Os valores ficam no formulário enquanto oculto (não se perdem ao corrigir uma data),
+  // mas só são enviados quando a regra se aplica (ver submit).
+  function atualizarCamposResponsavel() {
+    const nasc = document.getElementById('pacNascimento')?.value || '';
+    const cpf = document.getElementById('pacCpf')?.value || '';
+    const idade = calcularIdade(nasc);
+    const hint = document.getElementById('pacIdadeHint');
+    if (hint) {
+      hint.textContent = idade === null ? '' : `${idade} ${idade === 1 ? 'ano' : 'anos'}${idade < 18 ? ' — menor de idade' : ''}`;
+      hint.classList.toggle('hidden', idade === null);
+    }
+    const mostrar = precisaResponsavel({ data_nascimento: nasc, cpf });
+    document.getElementById('grpPacResponsavel')?.classList.toggle('hidden', !mostrar);
+    const aviso = document.getElementById('pacResponsavelAviso');
+    if (aviso && mostrar) {
+      aviso.textContent = `Paciente menor de idade (${idade} ${idade === 1 ? 'ano' : 'anos'}) sem CPF próprio: informe o CPF do responsável e o grau de parentesco.`;
+    }
+    const cpfHint = document.getElementById('pacCpfHint');
+    if (cpfHint) {
+      cpfHint.textContent = isMenorDeIdade(nasc)
+        ? 'Menor sem CPF? Deixe em branco e informe o CPF do responsável.'
+        : 'Identificador único do paciente na clínica.';
+    }
+  }
+
   function atualizarAvisoPendente(p) {
     const box = document.getElementById('pacAvisoPendente');
     if (!box) return;
@@ -545,6 +669,8 @@
   function resetarFormPaciente() {
     document.getElementById('formPaciente')?.reset();
     document.getElementById('pacEditId').value = '';
+    preencherParentescoForm('');
+    atualizarCamposResponsavel();
     atualizarAvisoPendente(null);
     aplicarPermissoesFormPaciente();
     document.getElementById('tituloFormPaciente').innerHTML =
@@ -726,6 +852,9 @@
     document.getElementById('pacNome').value = p.nome || '';
     document.getElementById('pacCpf').value = p.cpf || '';
     document.getElementById('pacNascimento').value = p.data_nascimento || '';
+    document.getElementById('pacRespCpf').value = p.responsavel_cpf || '';
+    preencherParentescoForm(p.responsavel_parentesco);
+    atualizarCamposResponsavel();
     document.getElementById('pacTelefone').value = podeVerContato() ? p.telefone || '' : '';
     document.getElementById('pacEmail').value = podeVerContato() ? p.email || '' : '';
     aplicarPermissoesFormPaciente();
@@ -769,7 +898,14 @@
   }
 
   // ==================== ABRIR PRONTUÁRIO ====================
-  async function abrirProntuario(pacienteId) {
+  // Transição DôPin enquanto o prontuário carrega (transicao.js)
+  const comTransicao = (fn) => (window.DopinTransicao ? window.DopinTransicao.executar(fn) : Promise.resolve().then(fn));
+
+  function abrirProntuario(pacienteId) {
+    return comTransicao(() => abrirProntuarioInterno(pacienteId));
+  }
+
+  async function abrirProntuarioInterno(pacienteId) {
     pacienteAtualId = pacienteId;
     const pac = getPacienteAtual();
     if (!pac) return;
@@ -783,6 +919,9 @@
     const infoParts = [
       pac.cpf ? `CPF: ${pac.cpf}` : '',
       pac.data_nascimento ? `Nasc.: ${fmtDataBR(pac.data_nascimento)}` : '',
+      !pac.cpf && pac.responsavel_cpf
+        ? `Responsável${pac.responsavel_parentesco ? ` (${pac.responsavel_parentesco})` : ''}: CPF ${pac.responsavel_cpf}`
+        : '',
       podeVerContato() && pac.telefone ? `Tel: ${pac.telefone}` : ''
     ].filter(Boolean);
     document.getElementById('prontInfoPaciente').textContent = infoParts.join(' • ') || 'Sem informações complementares';
@@ -1309,6 +1448,8 @@
     formatarCPF,
     buscarPorCPF,
     calcularStatusCadastro,
+    calcularIdade,
+    precisaResponsavel,
     isCadastroPendente,
     podeVerContato,
     tagPendente,

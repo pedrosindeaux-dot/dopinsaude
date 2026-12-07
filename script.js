@@ -671,7 +671,12 @@ async function verificarSessaoSalva() {
   mostrarTelaLogin();
 }
 
-async function iniciarSessao(dados, salvarNoStorage = false) {
+// Entrada no sistema (login ou sessão salva): a animação cobre o carregamento dos dados
+function iniciarSessao(dados, salvarNoStorage = false) {
+  return comTransicao(() => iniciarSessaoInterno(dados, salvarNoStorage));
+}
+
+async function iniciarSessaoInterno(dados, salvarNoStorage = false) {
   window.sessaoAtual = dados;
   if (salvarNoStorage) {
     localStorage.setItem(SESSION_KEY, JSON.stringify(dados));
@@ -875,8 +880,7 @@ function configurarConexao() {
   window.addEventListener('offline', atualizarRede);
   document.getElementById('btnSincronizar').addEventListener('click', async () => {
     if (!window.sessaoAtual) return;
-    if (window.sessaoAtual.perfil === 'SuperAdmin') await carregarDadosMaster();
-    else await carregarDadosDaNuvem();
+    await comTransicao(() => (window.sessaoAtual.perfil === 'SuperAdmin' ? carregarDadosMaster() : carregarDadosDaNuvem()));
   });
   atualizarRede();
 }
@@ -888,29 +892,36 @@ function configurarNavegacao() {
       const isProtected = btn.dataset.protected === 'true';
       if (isProtected && !abasDesbloqueadas[target]) {
         abaPendenteSenha = target;
-        abrirModalSenha();
+        comTransicao(() => abrirModalSenha());
         return;
       }
-      ativarAba(target);
-      // Consultório: "Pacientes" e "Prontuários" são visões da mesma aba
-      if (target === 'pacientes' && isConsultorio()) window.ConsultorioModule?.definirVisaoPacientes(btn.dataset.visao || '');
+      comTransicao(() => {
+        ativarAba(target);
+        // Consultório: "Pacientes" e "Prontuários" são visões da mesma aba
+        if (target === 'pacientes' && isConsultorio()) window.ConsultorioModule?.definirVisaoPacientes(btn.dataset.visao || '');
+      });
     });
   });
 
   document.getElementById('btnBloquearGeral')?.addEventListener('click', () => {
     abasDesbloqueadas.geral = false;
-    ativarAba(abaInicial());
+    comTransicao(() => ativarAba(abaInicial()));
   });
 
   document.getElementById('btnBloquearConfig')?.addEventListener('click', () => {
     abasDesbloqueadas.config = false;
-    ativarAba(abaInicial());
+    comTransicao(() => ativarAba(abaInicial()));
   });
 }
 
 // Primeira tela após o login (o Consultório não tem Mapa Diário)
 function abaInicial() {
   return window.ConsultorioModule && isConsultorio() ? window.ConsultorioModule.abaInicial() : 'mapa';
+}
+
+// Transição DôPin entre o clique e a tela pronta (transicao.js). Sem o módulo, executa direto.
+function comTransicao(fn) {
+  return window.DopinTransicao ? window.DopinTransicao.executar(fn) : Promise.resolve().then(fn);
 }
 
 function ativarAba(tabName) {
@@ -940,7 +951,7 @@ function configurarModalSenha() {
       modal.classList.add('hidden');
       erro.classList.add('hidden');
       input.value = '';
-      ativarAba(abaPendenteSenha);
+      comTransicao(() => ativarAba(abaPendenteSenha));
     } catch {
       erro.classList.remove('hidden');
     }

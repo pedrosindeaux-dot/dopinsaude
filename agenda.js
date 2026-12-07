@@ -297,7 +297,14 @@
   }
 
   // ---------- prontuário ----------
-  async function abrirProntuarioPaciente(pacienteId) {
+  function abrirProntuarioPaciente(pacienteId) {
+    if (!pacienteId) return abrirProntuarioPacienteInterno(pacienteId);
+    return window.DopinTransicao
+      ? window.DopinTransicao.executar(() => abrirProntuarioPacienteInterno(pacienteId))
+      : abrirProntuarioPacienteInterno(pacienteId);
+  }
+
+  async function abrirProntuarioPacienteInterno(pacienteId) {
     if (!pacienteId) {
       alert('Este agendamento não está vinculado a um cadastro de paciente.');
       return;
@@ -365,7 +372,14 @@
     }
   }
 
-  function abrirModal({ agendamento = null, profId = '', hora = '' } = {}) {
+  // Abertura do modal com a transição DôPin (transicao.js)
+  function abrirModal(opcoes = {}) {
+    if (!podeAgendar()) return;
+    if (window.DopinTransicao) window.DopinTransicao.executar(() => abrirModalInterno(opcoes));
+    else abrirModalInterno(opcoes);
+  }
+
+  function abrirModalInterno({ agendamento = null, profId = '', hora = '' } = {}) {
     if (!podeAgendar()) return;
     mostrarErro('');
     el('formAgendamento').reset();

@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261204a" />
+  <link rel="stylesheet" href="style.css?v=20261207a" />
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
@@ -462,6 +462,34 @@
               <div class="form-group">
                 <label>Data de Nascimento</label>
                 <input type="date" id="pacNascimento" />
+                <small id="pacIdadeHint" class="hint hidden"></small>
+              </div>
+              <!-- Menor de idade sem CPF próprio: dados do responsável (exibido pelo prontuario.js) -->
+              <div id="grpPacResponsavel" class="form-span-full responsavel-menor hidden">
+                <p class="responsavel-menor__aviso">
+                  <i data-lucide="users"></i>
+                  <span id="pacResponsavelAviso">Paciente menor de idade sem CPF próprio: informe o CPF do responsável.</span>
+                </p>
+                <div class="responsavel-menor__campos">
+                  <div class="form-group">
+                    <label for="pacRespCpf">CPF do Responsável *</label>
+                    <input type="text" id="pacRespCpf" inputmode="numeric" placeholder="000.000.000-00" class="input-cpf" autocomplete="off" />
+                  </div>
+                  <div class="form-group">
+                    <label for="pacRespParentesco">Grau de Parentesco *</label>
+                    <select id="pacRespParentesco">
+                      <option value="">Selecione...</option>
+                      <option value="Mãe">Mãe</option>
+                      <option value="Pai">Pai</option>
+                      <option value="Responsável Legal">Responsável Legal</option>
+                      <option value="Avó">Avó</option>
+                      <option value="Avô">Avô</option>
+                      <option value="Tutor/Curador">Tutor/Curador</option>
+                      <option value="Outro">Outro</option>
+                    </select>
+                    <input type="text" id="pacRespParentescoOutro" class="hidden" maxlength="40" placeholder="Especifique (ex.: Tia, Irmão)" style="margin-top:6px;" />
+                  </div>
+                </div>
               </div>
               <div class="form-group" id="grpPacTelefone">
                 <label>Telefone / WhatsApp</label>
@@ -2343,20 +2371,21 @@
     </div>
   </div>
 
+  <script src="transicao.js?v=20261207a"></script>
   <script src="api.js?v=20261204a"></script>
   <script src="billing.js?v=20261201c"></script>
   <script src="medicamentos.js?v=20261201c"></script>
   <script src="pdf-documentos.js?v=20261201c"></script>
   <script src="documentos.js?v=20261201c"></script>
-  <script src="prontuario.js?v=20261201c"></script>
-  <script src="agenda.js?v=20261204a"></script>
+  <script src="prontuario.js?v=20261207a"></script>
+  <script src="agenda.js?v=20261207a"></script>
   <script src="financeiro.js?v=20261201c"></script>
   <script src="master-conta.js?v=20261201c"></script>
   <script src="master-precos.js?v=20261201c"></script>
   <script src="master-excluir.js?v=20261201c"></script>
   <script src="master-importar.js?v=20261203a"></script>
   <script src="consultorio.js?v=20261204a"></script>
-  <script src="script.js?v=20261204a"></script>
+  <script src="script.js?v=20261207a"></script>
   <script src="responsive.js?v=20261201c"></script>
 </body>
 </html>

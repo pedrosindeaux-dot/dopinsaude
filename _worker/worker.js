@@ -81,14 +81,45 @@ function formatarCPF(cpf) {
   return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : '';
 }
 
-// Mesma regra do frontend (CAMPOS_OBRIGATORIOS_CADASTRO em prontuario.js)
+// Idade em anos completos (data AAAA-MM-DD) na data de hoje em Brasília; null se inválida/futura
+function idadeEmAnos(dataISO, hoje = dataHojeBrasilia()) {
+  const m = String(dataISO || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m || Number(m[1]) < 1900 || dataISO > hoje) return null;
+  const [hAno, hMes, hDia] = hoje.split('-').map(Number);
+  let idade = hAno - Number(m[1]);
+  if (hMes < Number(m[2]) || (hMes === Number(m[2]) && hDia < Number(m[3]))) idade -= 1;
+  return idade;
+}
+
+// Menor de idade sem CPF próprio: exige CPF do responsável + grau de parentesco
+// (mesma regra do frontend: precisaResponsavel em prontuario.js)
+function precisaResponsavel(p) {
+  const idade = idadeEmAnos(p.data_nascimento);
+  return idade !== null && idade < 18 && !normalizarCPF(p.cpf);
+}
+
+// Mesma regra do frontend (CAMPOS_OBRIGATORIOS_CADASTRO / camposPendentes em prontuario.js)
 function statusCadastro(p) {
+  const documentoOk = precisaResponsavel(p)
+    ? cpfValido(p.responsavel_cpf) && String(p.responsavel_parentesco || '').trim()
+    : cpfValido(p.cpf);
   const completo =
     String(p.nome || '').trim() &&
-    cpfValido(p.cpf) &&
+    documentoOk &&
     String(p.data_nascimento || '').trim() &&
     String(p.telefone || '').trim();
   return completo ? 'completo' : 'pendente';
+}
+
+// Normaliza os dados do responsável: só ficam gravados para menor sem CPF próprio.
+// Retorna { erro } se o CPF do responsável for inválido.
+function dadosResponsavel(p) {
+  if (!precisaResponsavel(p)) return { responsavel_cpf: null, responsavel_parentesco: null };
+  const cpfNorm = normalizarCPF(p.responsavel_cpf);
+  if (!cpfNorm) return { responsavel_cpf: null, responsavel_parentesco: null };
+  if (!cpfValido(cpfNorm)) return { erro: 'CPF do responsável inválido. Confira os 11 dígitos.' };
+  const parentesco = String(p.responsavel_parentesco || '').trim().slice(0, 40);
+  return { responsavel_cpf: formatarCPF(cpfNorm), responsavel_parentesco: parentesco || null };
 }
 
 // Dados de contato que o perfil Profissional não recebe nem altera
@@ -2756,7 +2787,7 @@ export default {
     // 9. PACIENTES + ANAMNESE
     if (path === '/pacientes' && request.method === 'GET') {
       // Profissional: telefone e e-mail NÃO são selecionados (lista explícita de colunas)
-      const colunasBase = `id, nome, cpf, data_nascimento, endereco, observacoes,
+      const colunasBase = `id, nome, cpf, data_nascimento, responsavel_cpf, responsavel_parentesco, endereco, observacoes,
          historico_medico, doencas_sistemicas, alergias, medicamentos_uso, historico_odontologico, observacoes_anamnese,
          COALESCE(status_exclusao, 'ativo') AS status_exclusao,
          COALESCE(cadastro_status, 'completo') AS cadastro_status, criado_em`;
@@ -2804,6 +2835,9 @@ export default {
       if (erroCpf) return erroCpf;
 
       const dados = { ...b, nome: String(b.nome).trim(), cpf: cpfNorm ? formatarCPF(cpfNorm) : '' };
+      const resp = dadosResponsavel(dados);
+      if (resp.erro) return responderJson(request, { erro: resp.erro }, 400);
+      Object.assign(dados, resp);
       const statusCad = statusCadastro(dados); // nunca confia no status enviado pelo cliente
       const origem = ['mapa_diario', 'agenda'].includes(b.origem_cadastro) ? b.origem_cadastro : 'cadastro';
       const id = crypto.randomUUID();
@@ -2813,14 +2847,14 @@ export default {
           `INSERT INTO pacientes (
             id, clinica_id, nome, cpf, cpf_normalizado, data_nascimento, telefone, email, endereco,
             historico_medico, doencas_sistemicas, alergias, medicamentos_uso, historico_odontologico, observacoes_anamnese,
-            cadastro_status, origem_cadastro
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            cadastro_status, origem_cadastro, responsavel_cpf, responsavel_parentesco
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).bind(
           id, cid, dados.nome, dados.cpf || null, cpfNorm || null, b.data_nascimento || null, b.telefone || null,
           b.email || null, b.endereco || null,
           b.historico_medico || '', b.doencas_sistemicas || '', b.alergias || '',
           b.medicamentos_uso || '', b.historico_odontologico || '', b.observacoes_anamnese || '',
-          statusCad, origem
+          statusCad, origem, dados.responsavel_cpf, dados.responsavel_parentesco
         ).run();
       } catch (e) {
         if (erroCpfDuplicadoBanco(e)) {
@@ -2855,6 +2889,9 @@ export default {
       const erroCpf = await validarCpfPaciente(request, env, cid, cpfNorm, pacId);
       if (erroCpf) return erroCpf;
       dados.cpf = cpfNorm ? formatarCPF(cpfNorm) : '';
+      const resp = dadosResponsavel(dados);
+      if (resp.erro) return responderJson(request, { erro: resp.erro }, 400);
+      Object.assign(dados, resp);
       const statusCad = statusCadastro(dados); // pendente → completo automaticamente quando os dados ficam completos
 
       try {
@@ -2862,14 +2899,15 @@ export default {
           `UPDATE pacientes SET
             nome = ?, cpf = ?, cpf_normalizado = ?, data_nascimento = ?, telefone = ?, email = ?, endereco = ?,
             historico_medico = ?, doencas_sistemicas = ?, alergias = ?, medicamentos_uso = ?,
-            historico_odontologico = ?, observacoes_anamnese = ?, cadastro_status = ?, atualizado_em = datetime('now')
+            historico_odontologico = ?, observacoes_anamnese = ?, cadastro_status = ?,
+            responsavel_cpf = ?, responsavel_parentesco = ?, atualizado_em = datetime('now')
            WHERE id = ? AND clinica_id = ?`
         ).bind(
           dados.nome, dados.cpf || null, cpfNorm || null, dados.data_nascimento || null, dados.telefone || null,
           dados.email || null, dados.endereco || null,
           dados.historico_medico || '', dados.doencas_sistemicas || '', dados.alergias || '',
           dados.medicamentos_uso || '', dados.historico_odontologico || '', dados.observacoes_anamnese || '',
-          statusCad, pacId, cid
+          statusCad, dados.responsavel_cpf, dados.responsavel_parentesco, pacId, cid
         ).run();
       } catch (e) {
         if (erroCpfDuplicadoBanco(e)) {

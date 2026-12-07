@@ -3873,3 +3873,93 @@ body.modo-consultorio:not(.visao-prontuarios) #cardListaPacientes { display: non
 
 /* Lista de pacientes em partes (desempenho) */
 .editable-list li.lista-mais { justify-content: center; flex-direction: column; gap: 4px; background: transparent; border-style: dashed; }
+
+/* ==================== TRANSIÇÃO DôPin (circunflexo caindo e achatando o "o") ==================== */
+.dopin-transicao {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(248, 250, 252, 0.78);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  cursor: progress;
+  opacity: 1;
+  transition: opacity 160ms ease-out;
+}
+.dopin-transicao.ativo { display: flex; }
+.dopin-transicao.saindo { opacity: 0; pointer-events: none; }
+.dopin-transicao__marca svg { display: block; overflow: visible; }
+
+.dopin-transicao .dt-acento { stroke: #14B8A6; }
+.dopin-transicao .dt-anel { stroke: #0F2747; }
+.dopin-transicao .dt-sombra { fill: #0F2747; opacity: 0.12; }
+
+.dopin-transicao .dt-acento,
+.dopin-transicao .dt-anel,
+.dopin-transicao .dt-sombra {
+  transform-box: fill-box;
+  animation-duration: 900ms;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+.dopin-transicao.ativo .dt-acento { animation-name: dtAcentoCai; transform-origin: 50% 100%; }
+.dopin-transicao.ativo .dt-anel { animation-name: dtAnelAchata; transform-origin: 50% 100%; }
+.dopin-transicao.ativo .dt-sombra { animation-name: dtSombra; transform-origin: 50% 50%; }
+
+/* O acento cai (acelerando), bate no "o", acompanha o achatamento, quica e assenta */
+@keyframes dtAcentoCai {
+  0%   { transform: translateY(-58px); opacity: 0; animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45); }
+  8%   { opacity: 1; }
+  30%  { transform: translateY(6px);    animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1); }
+  38%  { transform: translateY(20px); }
+  50%  { transform: translateY(-6px); }
+  58%  { transform: translateY(1.5px); }
+  65%  { transform: translateY(0);      opacity: 1; }
+  84%  { transform: translateY(0);      opacity: 1; animation-timing-function: ease-in; }
+  100% { transform: translateY(-58px);  opacity: 0; }
+}
+/* O "o" é achatado pelo impacto (base fixa) e volta com um leve efeito elástico */
+@keyframes dtAnelAchata {
+  0%, 30% { transform: scale(1, 1); }
+  38%  { transform: scale(1.18, 0.72); }
+  50%  { transform: scale(0.94, 1.08); }
+  58%  { transform: scale(1.03, 0.97); }
+  65%, 100% { transform: scale(1, 1); }
+}
+@keyframes dtSombra {
+  0%, 30% { transform: scale(1, 1); opacity: 0.12; }
+  38%  { transform: scale(1.3, 1.15); opacity: 0.2; }
+  50%  { transform: scale(0.92, 1); opacity: 0.1; }
+  65%, 100% { transform: scale(1, 1); opacity: 0.12; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dopin-transicao { display: none !important; }
+}
+@media print {
+  .dopin-transicao { display: none !important; }
+}
+
+/* ==================== CADASTRO: MENOR DE IDADE SEM CPF (RESPONSÁVEL) ==================== */
+.responsavel-menor {
+  border: 1px solid rgba(20, 184, 166, 0.35);
+  background: rgba(20, 184, 166, 0.06);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.responsavel-menor__aviso {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 0.88rem;
+  color: var(--petrol-800);
+}
+.responsavel-menor__aviso svg { width: 18px; height: 18px; flex: 0 0 auto; color: #14B8A6; }
+.responsavel-menor__campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
+}

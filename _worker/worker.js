@@ -365,6 +365,99 @@ async function senhaMasterConfere(env, senha, conta) {
   return Boolean(env.MASTER_PASSWORD) && String(senha) === String(env.MASTER_PASSWORD);
 }
 
+// ==================== LIMITE DE TENTATIVAS DE LOGIN (BLOQUEIO TEMPORÁRIO) ====================
+// Conta falhas por usuário digitado ("u:<login>") e por IP ("ip:<ip>") numa janela de tempo.
+// Ao estourar o limite, bloqueia novas tentativas até o fim do bloqueio (vale também para o Master).
+// Usuário inexistente conta igual a senha errada, para não revelar quais logins existem.
+const LOGIN_JANELA_S = 15 * 60;          // janela de contagem das falhas
+const LOGIN_BLOQUEIO_S = 15 * 60;        // duração do bloqueio
+const LOGIN_MAX_FALHAS_USUARIO = 5;      // falhas seguidas no mesmo login
+const LOGIN_MAX_FALHAS_IP = 20;          // falhas do mesmo IP (vários logins)
+let tabelaTentativasPronta = false;
+
+async function garantirTabelaTentativas(env) {
+  if (tabelaTentativasPronta) return;
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS login_tentativas (
+       chave TEXT PRIMARY KEY,
+       falhas INTEGER NOT NULL DEFAULT 0,
+       primeira_falha INTEGER NOT NULL,
+       bloqueado_ate INTEGER NOT NULL DEFAULT 0
+     )`
+  ).run();
+  tabelaTentativasPronta = true;
+}
+
+function chavesTentativa(request, usuario) {
+  const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() || '';
+  return { usuario: `u:${usuario}`, ip: ip ? `ip:${ip}` : null };
+}
+
+// Retorna quantos segundos faltam de bloqueio (0 = liberado). Em erro de banco, não bloqueia.
+async function segundosBloqueioLogin(env, chaves) {
+  try {
+    await garantirTabelaTentativas(env);
+    const agora = Math.floor(Date.now() / 1000);
+    const lista = [chaves.usuario, chaves.ip].filter(Boolean);
+    const { results } = await env.DB.prepare(
+      `SELECT MAX(bloqueado_ate) AS ate FROM login_tentativas WHERE chave IN (${lista.map(() => '?').join(',')})`
+    ).bind(...lista).all();
+    const ate = Number(results?.[0]?.ate || 0);
+    return ate > agora ? ate - agora : 0;
+  } catch {
+    return 0;
+  }
+}
+
+// Soma uma falha em cada chave; devolve true se esta falha acabou de gerar um bloqueio.
+async function registrarFalhaLogin(env, chaves) {
+  try {
+    await garantirTabelaTentativas(env);
+    const agora = Math.floor(Date.now() / 1000);
+    const inicioJanela = agora - LOGIN_JANELA_S;
+    let bloqueou = false;
+    const regras = [[chaves.usuario, LOGIN_MAX_FALHAS_USUARIO], [chaves.ip, LOGIN_MAX_FALHAS_IP]];
+    for (const [chave, limite] of regras) {
+      if (!chave) continue;
+      // Falhas antigas (fora da janela) ou de um bloqueio já vencido recomeçam a contagem do zero
+      const linha = await env.DB.prepare(
+        `INSERT INTO login_tentativas (chave, falhas, primeira_falha, bloqueado_ate) VALUES (?, 1, ?, 0)
+         ON CONFLICT(chave) DO UPDATE SET
+           falhas = CASE WHEN primeira_falha < ? OR (bloqueado_ate > 0 AND bloqueado_ate <= ?) THEN 1 ELSE falhas + 1 END,
+           primeira_falha = CASE WHEN primeira_falha < ? OR (bloqueado_ate > 0 AND bloqueado_ate <= ?) THEN ? ELSE primeira_falha END,
+           bloqueado_ate = CASE WHEN bloqueado_ate > 0 AND bloqueado_ate <= ? THEN 0 ELSE bloqueado_ate END
+         RETURNING falhas, bloqueado_ate`
+      ).bind(chave, agora, inicioJanela, agora, inicioJanela, agora, agora, agora).first();
+      if (linha && Number(linha.falhas) >= limite && Number(linha.bloqueado_ate) <= agora) {
+        await env.DB.prepare('UPDATE login_tentativas SET bloqueado_ate = ? WHERE chave = ?')
+          .bind(agora + LOGIN_BLOQUEIO_S, chave).run();
+        bloqueou = true;
+      }
+    }
+    return bloqueou;
+  } catch {
+    return false;
+  }
+}
+
+async function limparTentativasLogin(env, chaveUsuario) {
+  try {
+    await garantirTabelaTentativas(env);
+    await env.DB.prepare('DELETE FROM login_tentativas WHERE chave = ?').bind(chaveUsuario).run();
+  } catch {
+    // sem efeito no login
+  }
+}
+
+function respostaLoginBloqueado(request, segundos) {
+  const minutos = Math.max(1, Math.ceil(segundos / 60));
+  return responderJson(request, {
+    erro: `Muitas tentativas de login sem sucesso. Por segurança, o acesso foi bloqueado temporariamente. Tente novamente em ${minutos} minuto${minutos > 1 ? 's' : ''}.`,
+    bloqueado: true,
+    tentar_novamente_em: segundos
+  }, 429);
+}
+
 async function sha256Hex(texto) {
   return bytesParaHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto)));
 }
@@ -932,13 +1025,23 @@ export default {
       const userDigitado = body.usuario.trim().toLowerCase();
       const senhaDigitada = String(body.senha);
 
+      // Limite de tentativas: bloqueado responde 429 antes mesmo de conferir a senha
+      const chavesLogin = chavesTentativa(request, userDigitado);
+      const restanteBloqueio = await segundosBloqueioLogin(env, chavesLogin);
+      if (restanteBloqueio > 0) return respostaLoginBloqueado(request, restanteBloqueio);
+
       // Acesso Master: usuário do Secret MASTER_USER; senha do D1 (se já trocada) ou do Secret MASTER_PASSWORD
       if (env.MASTER_USER && userDigitado === String(env.MASTER_USER).trim().toLowerCase()) {
         const contaMaster = await lerContaMaster(env);
         if (!(await senhaMasterConfere(env, senhaDigitada, contaMaster))) {
           await registrarLog(env, 'MASTER', 'MASTER', 'LOGIN_MASTER_FALHOU', '');
+          if (await registrarFalhaLogin(env, chavesLogin)) {
+            await registrarLog(env, 'MASTER', 'MASTER', 'LOGIN_BLOQUEADO', JSON.stringify({ usuario: userDigitado, ip: chavesLogin.ip?.slice(3) || null }));
+            return respostaLoginBloqueado(request, LOGIN_BLOQUEIO_S);
+          }
           return responderJson(request, { erro: 'Usuário ou senha incorretos.' }, 401);
         }
+        await limparTentativasLogin(env, chavesLogin.usuario);
         const tokenMaster = await assinarToken(
           { usuario_id: 'MASTER', clinica_id: 'MASTER', perfil: 'SuperAdmin', nome: 'Master DôPin' },
           env.JWT_SECRET
@@ -962,8 +1065,14 @@ export default {
       ).bind(userDigitado).first();
 
       if (!utilizador || !(await verificarSenha(senhaDigitada, utilizador.senha_hash))) {
+        if (await registrarFalhaLogin(env, chavesLogin)) {
+          await registrarLog(env, utilizador?.clinica_id || 'SISTEMA', utilizador?.id || null, 'LOGIN_BLOQUEADO',
+            JSON.stringify({ usuario: userDigitado, ip: chavesLogin.ip?.slice(3) || null }));
+          return respostaLoginBloqueado(request, LOGIN_BLOQUEIO_S);
+        }
         return responderJson(request, { erro: 'Usuário ou senha incorretos.' }, 401);
       }
+      await limparTentativasLogin(env, chavesLogin.usuario);
 
       const clinica = await env.DB.prepare(
         'SELECT * FROM clinicas WHERE id = ?'
@@ -1089,6 +1198,7 @@ export default {
         ).bind(novoHash)
       ]);
       await registrarLog(env, 'MASTER', 'MASTER', 'SENHA_MASTER_REDEFINIDA_POR_EMAIL', '');
+      if (env.MASTER_USER) await limparTentativasLogin(env, `u:${String(env.MASTER_USER).trim().toLowerCase()}`);
       return responderJson(request, { status: 'ok', mensagem: 'Senha redefinida. Entre com a nova senha.' });
     }
 
@@ -1576,6 +1686,7 @@ export default {
         const novoHash = await gerarHashSenha(b.nova_senha_provisoria);
         await env.DB.prepare('UPDATE usuarios SET senha_hash = ?, trocar_senha = 1 WHERE id = ?')
           .bind(novoHash, adminUser.id).run();
+        await limparTentativasLogin(env, `u:${adminUser.usuario}`);
 
         return responderJson(request, { status: 'ok', usuario: adminUser.usuario });
       }

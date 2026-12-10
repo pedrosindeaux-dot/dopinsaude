@@ -301,6 +301,19 @@ async function conflitoAgendamento(env, cid, dados, ignorarId = '') {
   ).bind(cid, dados.profissional_id, dados.data, dados.hora, ignorarId).first();
 }
 
+// Monta o Content-Disposition com fallback ASCII seguro + filename* (RFC 5987/6266),
+// para que nomes com acentos, aspas, emojis ou quebras de linha não quebrem o header.
+function montarContentDisposition(nomeOriginal, tipo = 'inline') {
+  const nome = String(nomeOriginal || 'arquivo').replace(/[\u0000-\u001f\u007f]/g, '').trim() || 'arquivo';
+  const ascii = nome
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x20-\x7e]/g, '_')
+    .replace(/["\\]/g, '_');
+  const codificado = encodeURIComponent(nome)
+    .replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  return `${tipo}; filename="${ascii}"; filename*=UTF-8''${codificado}`;
+}
+
 function obterHeadersCors(request, contentType = 'application/json; charset=utf-8') {
   const origin = request.headers.get('Origin') || '';
   const permitida = ORIGENS_PERMITIDAS.includes(origin) ? origin : ORIGENS_PERMITIDAS[0];
@@ -3282,7 +3295,7 @@ export default {
         status: 200,
         headers: {
           ...obterHeadersCors(request, doc.mime_type),
-          'Content-Disposition': `inline; filename="${doc.nome_original}"`
+          'Content-Disposition': montarContentDisposition(doc.nome_original)
         }
       });
     }

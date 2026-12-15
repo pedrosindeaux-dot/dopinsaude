@@ -220,6 +220,48 @@
     return { bytes, w, h };
   }
 
+  // Corta as margens brancas/transparentes da logo, para ela aparecer grande no cabeçalho
+  async function recortarMargensLogo(dataUrl) {
+    if (!dataUrl || !String(dataUrl).startsWith('data:image/')) return dataUrl;
+    const img = await new Promise((res) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = () => res(null);
+      im.src = dataUrl;
+    });
+    if (!img || !img.naturalWidth) return dataUrl;
+    const escala = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const W = Math.max(1, Math.round(img.naturalWidth * escala));
+    const H = Math.max(1, Math.round(img.naturalHeight * escala));
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, W, H);
+    let px;
+    try { px = ctx.getImageData(0, 0, W, H).data; } catch { return dataUrl; }
+    const vazio = (i) => px[i + 3] < 16 || (px[i] > 235 && px[i + 1] > 235 && px[i + 2] > 235);
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (vazio((y * W + x) * 4)) continue;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+    if (x1 < 0) return dataUrl; // imagem toda branca
+    const folga = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02);
+    x0 = Math.max(0, x0 - folga); y0 = Math.max(0, y0 - folga);
+    x1 = Math.min(W - 1, x1 + folga); y1 = Math.min(H - 1, y1 + folga);
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    if (w >= W * 0.97 && h >= H * 0.97) return dataUrl; // já não tem margem
+    const out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    out.getContext('2d').drawImage(cv, x0, y0, w, h, 0, 0, w, h);
+    return out.toDataURL('image/png');
+  }
+
   // ---------- Blocos comuns ----------
   // Linhas do cabeçalho (compartilhadas com a visualização HTML em documentos.js)
   function linhasCabecalho(cab = {}) {
@@ -628,5 +670,5 @@
     return serializar(doc);
   }
 
-  window.PdfDocumentos = { gerar, linhasCabecalho };
+  window.PdfDocumentos = { gerar, linhasCabecalho, recortarMargensLogo };
 })();

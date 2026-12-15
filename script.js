@@ -146,6 +146,7 @@ function aplicarLogoNaInterface() {
 // ==================== CARREGAMENTO DOS DADOS DO D1 ====================
 async function carregarDadosDaNuvem() {
   atualizarStatusNuvem('carregando', 'Sincronizando...');
+  window.DopinOffline?.reiniciarIndicador();
   try {
     const promessas = [
       DopinAPI.buscarDadosIniciais(),
@@ -276,9 +277,20 @@ async function carregarDadosDaNuvem() {
     atualizarAlertasRetroativos();
     atualizarPreviewMapa();
     renderizarTudo();
-    atualizarStatusNuvem('online', 'Nuvem OK');
+    if (window.DopinOffline?.estado.usouCache) {
+      // Sem internet: a tela mostra a cópia guardada neste computador
+      atualizarStatusNuvem('offline', `Offline · ${window.DopinOffline.textoDadosDe()}`);
+    } else {
+      atualizarStatusNuvem('online', 'Nuvem OK');
+      window.DopinOffline?.prepararUsoOffline();
+    }
   } catch (err) {
     console.error('Erro ao carregar dados da nuvem:', err);
+    if (err.semRede) {
+      atualizarStatusNuvem('offline', 'Offline');
+      alert('Sem conexão com a internet. Os dados desta clínica ainda não foram guardados neste computador; conecte-se à internet uma vez para que o DôPin funcione sem ela depois.');
+      return;
+    }
     atualizarStatusNuvem('erro', 'Erro Nuvem');
     if (err.status === 402) {
       // Assinatura bloqueada: o billing.js já abriu a tela de regularização
@@ -666,6 +678,8 @@ function configurarLogin() {
 async function verificarSessaoSalva() {
   const token = DopinAPI.getToken();
   const salvo = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+  // Sessão encerrada (ex.: aba fechada sem "manter conectado"): apaga a cópia local dos dados
+  if (!token || !salvo) await window.DopinOffline?.limparTudo();
   if (token && salvo) {
     try {
       const dados = JSON.parse(salvo);
@@ -687,6 +701,8 @@ function iniciarSessao(dados, salvarNoStorage = false) {
 
 async function iniciarSessaoInterno(dados, salvarNoStorage = false) {
   window.sessaoAtual = dados;
+  // A cópia local dos dados é de um usuário só: outro usuário entrando apaga a anterior
+  await window.DopinOffline?.definirEscopo(`${dados.loginUsuario || dados.usuario}|${dados.perfil}`);
   if (salvarNoStorage) {
     localStorage.setItem(SESSION_KEY, JSON.stringify(dados));
   } else if (!localStorage.getItem(SESSION_KEY)) {
@@ -870,6 +886,7 @@ function encerrarSessao() {
   aplicarModalidade('clinica');
   abasDesbloqueadas = { geral: false, config: false };
   DopinAPI.limparToken();
+  window.DopinOffline?.limparTudo();
   localStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SESSION_KEY);
   document.getElementById('loginSenha').value = '';
@@ -884,9 +901,19 @@ function mostrarTelaLogin() {
 // ==================== CONEXÃO & NAVEGAÇÃO ====================
 function configurarConexao() {
   const atualizarRede = () => {
-    atualizarStatusNuvem(navigator.onLine ? 'online' : 'offline', navigator.onLine ? 'Nuvem OK' : 'Offline');
+    if (!navigator.onLine) {
+      const txt = window.DopinOffline?.estado.usouCache ? `Offline · ${window.DopinOffline.textoDadosDe()}` : 'Offline';
+      atualizarStatusNuvem('offline', txt);
+      return;
+    }
+    atualizarStatusNuvem('online', 'Nuvem OK');
   };
-  window.addEventListener('online', atualizarRede);
+  window.addEventListener('online', () => {
+    atualizarRede();
+    // A internet voltou: se a tela estava com a cópia local, busca os dados atualizados
+    const sessao = window.sessaoAtual;
+    if (sessao && sessao.perfil !== 'SuperAdmin' && window.DopinOffline?.estado.usouCache) carregarDadosDaNuvem();
+  });
   window.addEventListener('offline', atualizarRede);
   document.getElementById('btnSincronizar').addEventListener('click', async () => {
     if (!window.sessaoAtual) return;

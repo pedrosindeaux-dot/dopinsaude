@@ -25,12 +25,39 @@ const DopinAPI = {
     const token = this.getToken();
     if (token) headers['Authorization'] = `Bearer ${token}`;
     if (body && !isFormData) headers['Content-Type'] = 'application/json';
+    const ehConsulta = method === 'GET';
+    const offline = window.DopinOffline;
 
-    const resp = await fetch(`${API_BASE_URL}${rota}`, {
-      method,
-      headers,
-      body: body ? (isFormData ? body : JSON.stringify(body)) : null
-    });
+    let resp;
+    try {
+      // Consulta sem resposta em 15 s (internet ruim) usa a cópia guardada neste computador
+      const ctrl = ehConsulta && typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+      try {
+        resp = await fetch(`${API_BASE_URL}${rota}`, {
+          method,
+          headers,
+          body: body ? (isFormData ? body : JSON.stringify(body)) : null,
+          signal: ctrl ? ctrl.signal : undefined
+        });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    } catch (errRede) {
+      if (ehConsulta && offline) {
+        const guardado = await offline.ler(rota);
+        if (guardado) {
+          offline.registrarUsoDoCache(guardado.salvoEm);
+          return guardado.dados;
+        }
+      }
+      const erro = new Error(ehConsulta
+        ? 'Sem conexão com a internet e estes dados ainda não foram abertos neste computador.'
+        : 'Sem conexão com a internet. A alteração não foi salva.');
+      erro.semRede = true;
+      erro.original = errRede;
+      throw erro;
+    }
 
     const dados = await resp.json().catch(() => ({}));
     if (!resp.ok) {
@@ -39,6 +66,7 @@ const DopinAPI = {
       erro.dados = dados;        // ex.: { erro, paciente_id }
       throw erro;
     }
+    if (ehConsulta && offline) offline.salvar(rota, dados);
     return dados;
   },
 
@@ -126,16 +154,26 @@ const DopinAPI = {
   uploadLogo(formData) { return this.request('/config/logo', { method: 'POST', body: formData, isFormData: true }); },
   async buscarLogoDataUrl() {
     const token = this.getToken();
-    const resp = await fetch(`${API_BASE_URL}/config/logo`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
-    });
+    const offline = window.DopinOffline;
+    let resp;
+    try {
+      resp = await fetch(`${API_BASE_URL}/config/logo`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+    } catch {
+      // Sem internet: usa a logo guardada neste computador
+      const guardado = offline ? await offline.ler('/config/logo') : null;
+      return guardado?.dados?.dataUrl || null;
+    }
     if (!resp.ok) return null;
     const blob = await resp.blob();
-    return new Promise((resolve) => {
+    const dataUrl = await new Promise((resolve) => {
       const reader = new FileReader();
       reader.onloadend = () => resolve(reader.result);
       reader.readAsDataURL(blob);
     });
+    if (offline && dataUrl) offline.salvar('/config/logo', { dataUrl });
+    return dataUrl;
   },
   criarEspecialidade(payload) { return this.request('/config/especialidades', { method: 'POST', body: payload }); },
   atualizarEspecialidade(id, percentual) {

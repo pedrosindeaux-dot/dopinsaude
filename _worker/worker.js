@@ -362,7 +362,32 @@ async function lerContaMaster(env) {
 
 async function senhaMasterConfere(env, senha, conta) {
   if (conta?.senha_hash) return verificarSenha(String(senha), conta.senha_hash);
-  return Boolean(env.MASTER_PASSWORD) && String(senha) === String(env.MASTER_PASSWORD);
+  return Boolean(env.MASTER_PASSWORD) && (await iguaisSeguro(String(senha), String(env.MASTER_PASSWORD)));
+}
+
+// Sessão Master: expira mais cedo e carrega uma "versão" derivada da senha master atual (hash no D1
+// ou Secret MASTER_PASSWORD). Assim, só o JWT_SECRET não basta para forjar um token Master, e trocar
+// a senha master derruba as sessões Master antigas.
+const VALIDADE_TOKEN_MASTER_S = 4 * 60 * 60; // 4 horas
+
+async function versaoSenhaMaster(env, conta) {
+  const base = conta?.senha_hash || env.MASTER_PASSWORD || '';
+  if (!base) return '';
+  return (await sha256Hex(`dopin-master-v1:${base}`)).slice(0, 32);
+}
+
+async function emitirTokenMaster(env, conta) {
+  return assinarToken(
+    { usuario_id: 'MASTER', clinica_id: 'MASTER', perfil: 'SuperAdmin', nome: 'Master DôPin', mv: await versaoSenhaMaster(env, conta) },
+    env.JWT_SECRET,
+    VALIDADE_TOKEN_MASTER_S
+  );
+}
+
+async function sessaoMasterValida(env, sessao) {
+  if (sessao?.perfil !== 'SuperAdmin' || sessao.usuario_id !== 'MASTER') return false;
+  const esperado = await versaoSenhaMaster(env, await lerContaMaster(env));
+  return Boolean(esperado) && (await iguaisSeguro(String(sessao.mv || ''), esperado));
 }
 
 // ==================== LIMITE DE TENTATIVAS DE LOGIN (BLOQUEIO TEMPORÁRIO) ====================
@@ -570,10 +595,11 @@ function base64UrlDecode(str) {
   return atob(padded);
 }
 
-async function assinarToken(payload, secret) {
+async function assinarToken(payload, secret, validadeS = 60 * 60 * 12) {
   const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const agoraS = Math.floor(Date.now() / 1000);
   const body = base64UrlEncode(
-    JSON.stringify({ ...payload, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 12 })
+    JSON.stringify({ ...payload, iat: agoraS, exp: agoraS + validadeS })
   );
   const dados = `${header}.${body}`;
   const chave = await crypto.subtle.importKey(
@@ -930,6 +956,15 @@ async function lerVerificacaoAsaas(env) {
   }
 }
 
+// Nome de arquivo seguro para o header Content-Disposition (aspas, quebras de linha e
+// caracteres de controle não quebram o header; acentos vão em filename* UTF-8).
+function contentDispositionInline(nome, mime) {
+  const extensao = MIME_PERMITIDOS[mime] || 'bin';
+  const limpo = String(nome || '').replace(/[\u0000-\u001f\u007f"\\/]/g, '_').trim().slice(0, 150) || `documento.${extensao}`;
+  const ascii = limpo.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/[;%]/g, '_') || `documento.${extensao}`;
+  return `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(limpo)}`;
+}
+
 // ==================== ROUTER PRINCIPAL ====================
 export default {
   // Cron Trigger (configurado no painel do Worker): verificação diária da chave do Asaas
@@ -1042,10 +1077,7 @@ export default {
           return responderJson(request, { erro: 'Usuário ou senha incorretos.' }, 401);
         }
         await limparTentativasLogin(env, chavesLogin.usuario);
-        const tokenMaster = await assinarToken(
-          { usuario_id: 'MASTER', clinica_id: 'MASTER', perfil: 'SuperAdmin', nome: 'Master DôPin' },
-          env.JWT_SECRET
-        );
+        const tokenMaster = await emitirTokenMaster(env, contaMaster);
         return responderJson(request, {
           status: 'ok',
           token: tokenMaster,
@@ -1284,7 +1316,7 @@ export default {
     if (path === '/admin/toggle-exempt' && request.method === 'POST') {
       const sessaoAdm = await autenticarRequisicao(request, env);
       const viaChave = env.ADMIN_SECRET && (await iguaisSeguro(request.headers.get('x-admin-secret'), env.ADMIN_SECRET));
-      if (!viaChave && sessaoAdm?.perfil !== 'SuperAdmin') {
+      if (!viaChave && !(await sessaoMasterValida(env, sessaoAdm))) {
         return responderJson(request, { erro: 'Não autorizado.' }, 401);
       }
       const b = await request.json().catch(() => null);
@@ -1313,6 +1345,23 @@ export default {
     const sessao = await autenticarRequisicao(request, env);
     if (!sessao) {
       return responderJson(request, { erro: 'Sessão expirada ou não autorizada.' }, 401);
+    }
+
+    if (sessao.perfil === 'SuperAdmin') {
+      if (!(await sessaoMasterValida(env, sessao))) {
+        return responderJson(request, { erro: 'Sessão expirada ou não autorizada.' }, 401);
+      }
+    } else {
+      // O token vale 12 h: confere a cada requisição se o usuário continua ativo na mesma clínica,
+      // para que desativar um funcionário corte o acesso na hora. O perfil vem do banco (mudança vale já).
+      const usuarioAtual = await env.DB.prepare(
+        'SELECT perfil, nome FROM usuarios WHERE id = ? AND clinica_id = ? AND ativo = 1'
+      ).bind(String(sessao.usuario_id || ''), String(sessao.clinica_id || '')).first();
+      if (!usuarioAtual) {
+        return responderJson(request, { erro: 'Sessão encerrada: este acesso foi desativado ou removido. Fale com a Administração da clínica.' }, 401);
+      }
+      sessao.perfil = usuarioAtual.perfil;
+      sessao.nome = usuarioAtual.nome;
     }
 
     const cid = sessao.clinica_id;
@@ -1722,7 +1771,8 @@ export default {
         ).bind(await gerarHashSenha(nova)).run();
         await env.DB.prepare('UPDATE master_reset_tokens SET usado = 1 WHERE usado = 0').run(); // links antigos deixam de valer
         await registrarLog(env, 'MASTER', 'MASTER', 'SENHA_MASTER_ALTERADA', '');
-        return responderJson(request, { status: 'ok', mensagem: 'Senha master alterada com sucesso.' });
+        const tokenNovo = await emitirTokenMaster(env, await lerContaMaster(env));
+        return responderJson(request, { status: 'ok', mensagem: 'Senha master alterada com sucesso.', token: tokenNovo });
       }
 
       if (path === '/master/conta/email' && request.method === 'PUT') {
@@ -3393,7 +3443,7 @@ export default {
         status: 200,
         headers: {
           ...obterHeadersCors(request, doc.mime_type),
-          'Content-Disposition': `inline; filename="${doc.nome_original}"`
+          'Content-Disposition': contentDispositionInline(doc.nome_original, doc.mime_type)
         }
       });
     }
@@ -3412,9 +3462,12 @@ export default {
 
     return responderJson(request, { erro: 'Rota não encontrada.' }, 404);
     } catch (erro) {
+      // Detalhes técnicos (SQL, stack) ficam só nos logs do Worker; o usuário recebe uma mensagem genérica
+      const codigo = crypto.randomUUID().slice(0, 8);
+      console.error(`[erro ${codigo}]`, request.method, new URL(request.url).pathname, erro?.stack || erro);
       return responderJson(
         request,
-        { erro: erro?.message || 'Erro interno no servidor.' },
+        { erro: `Erro interno no servidor. Tente novamente; se persistir, informe ao suporte o código ${codigo}.`, codigo },
         500
       );
     }

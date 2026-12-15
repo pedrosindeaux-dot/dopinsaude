@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "_worker/**"
+      - "testes/**"
   workflow_dispatch:
 
 concurrency:
@@ -12,7 +13,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Os testes rodam antes; se algum falhar, o Worker não é publicado
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rodar os testes
+        run: npm test
+
   deploy:
+    needs: testes
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

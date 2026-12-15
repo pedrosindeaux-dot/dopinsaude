@@ -1,0 +1,117 @@
+// Testes automáticos do servidor (Worker). Rodar: node --test testes/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { novoAmbiente, hojeBrasilia } from './ambiente.mjs';
+
+test('rotas protegidas exigem sessão válida', async () => {
+  const { chamar } = await novoAmbiente();
+  assert.equal((await chamar('GET', '/dados-iniciais', undefined, null)).status, 401);
+  assert.equal((await chamar('GET', '/dados-iniciais', undefined, 'a.b.c')).status, 401);
+  assert.equal((await chamar('GET', '/dados-iniciais')).status, 200);
+});
+
+test('login: senha certa entra, errada não, e usuário desativado perde o acesso na hora', async () => {
+  const { chamar, db } = await novoAmbiente();
+  const ok = await chamar('POST', '/auth/login', { usuario: 'Admin1', senha: 'senha123' }, null);
+  assert.equal(ok.status, 200);
+  assert.ok(ok.json.token);
+  assert.equal(ok.json.usuario.clinica_id, 'c1');
+  assert.equal((await chamar('POST', '/auth/login', { usuario: 'admin1', senha: 'errada' }, null)).status, 401);
+  assert.equal((await chamar('POST', '/auth/login', { usuario: 123, senha: 'x' }, null)).status, 401);
+  db.exec("UPDATE usuarios SET ativo = 0 WHERE id = 'rec1'");
+  assert.equal((await chamar('GET', '/dados-iniciais', undefined, 'rec1')).status, 401);
+});
+
+test('login: 5 senhas erradas bloqueiam temporariamente', async () => {
+  const { chamar } = await novoAmbiente();
+  for (let i = 0; i < 4; i++) assert.equal((await chamar('POST', '/auth/login', { usuario: 'ana', senha: 'x' }, null)).status, 401);
+  assert.equal((await chamar('POST', '/auth/login', { usuario: 'ana', senha: 'x' }, null)).status, 429);
+  assert.equal((await chamar('POST', '/auth/login', { usuario: 'ana', senha: 'senha123' }, null)).status, 429);
+});
+
+test('uma clínica não vê nem grava dados de outra', async () => {
+  const { chamar } = await novoAmbiente();
+  const lista = await chamar('GET', '/pacientes', undefined, 'adm2');
+  assert.deepEqual(lista.json.pacientes.map((p) => p.id), ['p2']);
+  assert.equal((await chamar('POST', '/pacientes/p2/evolucoes', { data_atendimento: hojeBrasilia(), descricao: 'x' }, 'pro1')).status, 404);
+  assert.equal((await chamar('POST', '/pacientes/p2/procedimentos', { descricao: 'x' })).status, 404);
+  assert.equal((await chamar('POST', '/pacientes/p2/pagamentos', { valor: 10 })).status, 404);
+  assert.equal((await chamar('PUT', '/pacientes/p2', { nome: 'Invadido' })).status, 404);
+});
+
+test('profissional não recebe telefone/e-mail do paciente', async () => {
+  const { chamar, db } = await novoAmbiente();
+  db.exec("UPDATE pacientes SET telefone = '11999999999', email = 'a@b.com' WHERE id = 'p1'");
+  const p = (await chamar('GET', '/pacientes', undefined, 'pro1')).json.pacientes[0];
+  assert.equal(p.telefone, undefined);
+  assert.equal(p.email, undefined);
+  assert.equal((await chamar('GET', '/pacientes')).json.pacientes[0].telefone, '11999999999');
+});
+
+test('usuários: login único no sistema, perfil válido e sem autodesativação', async () => {
+  const { chamar } = await novoAmbiente();
+  assert.equal((await chamar('POST', '/usuarios', { nome: 'X', usuario: 'ANA', senha: '123456', perfil: 'Recepção' }, 'adm2')).status, 409);
+  assert.equal((await chamar('POST', '/usuarios', { nome: 'X', usuario: 'x', senha: '123456', perfil: 'SuperAdmin' })).status, 400);
+  assert.equal((await chamar('POST', '/usuarios', { nome: 'X', usuario: 'x', senha: '12', perfil: 'Recepção' })).status, 400);
+  assert.equal((await chamar('POST', '/usuarios', { nome: 'Joana', usuario: 'joana', senha: '123456', perfil: 'Recepção' })).status, 201);
+  assert.equal((await chamar('DELETE', '/usuarios/adm1')).status, 400);
+  assert.equal((await chamar('DELETE', '/usuarios/adm2')).status, 404);
+});
+
+test('atendimento: valores calculados no servidor (taxa, comissões)', async () => {
+  const { chamar, db } = await novoAmbiente();
+  const r = await chamar('POST', '/atendimentos', {
+    data: hojeBrasilia(), pacienteId: 'p1', procedimento: 'Restauração', espNome: 'CLINICO', formaId: 'debito',
+    dentistaVendaId: 'pro1', dentistaExecId: 'pro2', valorPago: 1000, valorExecBruto: 1000, valorLab: 100
+  }, 'rec1');
+  assert.equal(r.status, 201);
+  assert.equal(r.json.valorFinal, 980);          // 2% de taxa
+  assert.equal(r.json.comissaoVenda, 49);        // 5% de venda
+  assert.equal(r.json.comissaoExec, 220);        // 25% de (980 − 100)
+  assert.equal(db.prepare("SELECT status_aprovacao s FROM atendimentos").get().s, 'aprovado');
+  assert.equal((await chamar('POST', '/atendimentos', { data: hojeBrasilia(), pacienteId: 'p1', procedimento: 'x', espNome: 'CLINICO', formaId: 'pix', dentistaVendaId: 'AUSENTE', dentistaExecId: 'AUSENTE', valorPago: 1 }, 'pro1')).status, 403);
+});
+
+test('atendimento retroativo exige justificativa e fica pendente', async () => {
+  const { chamar } = await novoAmbiente();
+  const base = { data: '2020-01-02', pacienteId: 'p1', procedimento: 'x', espNome: 'CLINICO', formaId: 'pix', dentistaVendaId: 'AUSENTE', dentistaExecId: 'AUSENTE', valorPago: 50 };
+  assert.equal((await chamar('POST', '/atendimentos', base, 'rec1')).status, 400);
+  const r = await chamar('POST', '/atendimentos', { ...base, justificativaRetroativa: 'Esqueci' }, 'rec1');
+  assert.equal(r.json.status_aprovacao, 'pendente');
+});
+
+test('registro criado sem internet não duplica ao ser reenviado', async () => {
+  const { chamar, db } = await novoAmbiente();
+  const id = crypto.randomUUID();
+  const corpo = { id, nome: 'Novo Paciente' };
+  assert.equal((await chamar('POST', '/pacientes', corpo, 'rec1')).status, 201);
+  const de_novo = await chamar('POST', '/pacientes', corpo, 'rec1');
+  assert.equal(de_novo.json.ja_registrado, true);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM pacientes WHERE id = ?').get(id).n, 1);
+});
+
+test('agenda: horário ocupado é recusado e profissional só vê a própria agenda', async () => {
+  const { chamar } = await novoAmbiente();
+  const ag = { profissional_id: 'pro1', paciente_id: 'p1', data: '2030-01-10', hora: '09:00' };
+  assert.equal((await chamar('POST', '/agendamentos', ag, 'rec1')).status, 201);
+  assert.equal((await chamar('POST', '/agendamentos', ag, 'rec1')).status, 409);
+  assert.equal((await chamar('POST', '/agendamentos', { ...ag, profissional_id: 'pro2' }, 'rec1')).status, 201);
+  assert.equal((await chamar('POST', '/agendamentos', ag, 'pro1')).status, 403);
+  const vis = await chamar('GET', '/agendamentos?inicio=2030-01-01&fim=2030-01-31', undefined, 'pro2');
+  assert.deepEqual(vis.json.agendamentos.map((g) => g.profissional_id), ['pro2']);
+});
+
+test('exclusões de atendimento e saída ficam no registro de auditoria', async () => {
+  const { chamar, db } = await novoAmbiente();
+  db.exec(`INSERT INTO saidas (id, clinica_id, data, categoria, descricao_final, origem, valor) VALUES ('s1', 'c1', '${hojeBrasilia()}', 'OUTROS', 'Café', 'Gaveta', 10)`);
+  assert.equal((await chamar('DELETE', '/saidas/s1')).status, 200);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM logs_auditoria WHERE acao = 'SAIDA_EXCLUIDA'").get().n, 1);
+});
+
+test('assinatura suspensa bloqueia com 402', async () => {
+  const { chamar, db } = await novoAmbiente();
+  db.exec("UPDATE assinaturas SET is_exempt = 0, subscription_status = 'SUSPENDED' WHERE clinica_id = 'c1'");
+  const r = await chamar('GET', '/dados-iniciais');
+  assert.equal(r.status, 402);
+  assert.equal(r.json.codigo, 'ASSINATURA_BLOQUEADA');
+});

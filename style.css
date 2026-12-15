@@ -3189,6 +3189,12 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
 .ag-linha-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ag-acoes { align-items: center; }
 .ag-acoes-espaco { flex: 1; }
+.modal-confirmacoes { max-width: 640px; width: 100%; }
+.conf-lista { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; margin-top: 8px; }
+.conf-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 10px; flex-wrap: wrap; }
+.conf-hora { min-width: 48px; }
+.conf-info { display: flex; flex-direction: column; flex: 1; min-width: 140px; }
+.conf-acoes { display: flex; gap: 6px; margin-left: auto; }
 
 /* Responsivo */
 @media (max-width: 980px) {

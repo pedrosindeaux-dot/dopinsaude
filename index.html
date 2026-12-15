@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261215w" />
+  <link rel="stylesheet" href="style.css?v=20261215x" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -402,6 +402,9 @@
           <h2 class="agenda-titulo">AGENDA</h2>
           <button type="button" id="btnNovoAgendamento" class="btn btn-agenda">
             <span class="btn-agenda-mais" aria-hidden="true">+</span> NOVO AGENDAMENTO
+          </button>
+          <button type="button" id="btnConfirmacoes" class="btn btn-whatsapp btn-sm hidden" title="Mandar a confirmação das consultas pelo WhatsApp">
+            Confirmar consultas
           </button>
           <div class="agenda-dia-nav">
             <button type="button" id="agDiaAnterior" class="ag-nav-btn" aria-label="Dia anterior">‹</button>
@@ -2386,11 +2389,28 @@
 
         <div class="modal-actions ag-acoes">
           <button type="button" id="agExcluir" class="btn-danger-sm hidden">Excluir agendamento</button>
+          <button type="button" id="agWhatsapp" class="btn btn-whatsapp btn-sm hidden" title="Abrir o WhatsApp com a mensagem de confirmação pronta">Confirmar pelo WhatsApp</button>
           <span class="ag-acoes-espaco"></span>
           <button type="button" id="agCancelar" class="btn btn-texto">Cancelar</button>
           <button type="submit" id="agSalvar" class="btn btn-agenda">Agendar</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Confirmação das consultas do dia pelo WhatsApp -->
+  <div id="modalConfirmacoes" class="modal-backdrop hidden no-print">
+    <div class="modal-box modal-confirmacoes" role="dialog" aria-modal="true" aria-labelledby="confTitulo">
+      <div class="modal-agenda-head">
+        <h3 id="confTitulo">Confirmar consultas</h3>
+        <button type="button" id="confFechar" class="modal-fechar" aria-label="Fechar">×</button>
+      </div>
+      <div class="form-group">
+        <label for="confData">Consultas do dia</label>
+        <input type="date" id="confData" />
+      </div>
+      <p class="hint">"WhatsApp" abre a conversa com a mensagem pronta; é só enviar. Quando o paciente responder, use "Marcar confirmado".</p>
+      <div id="confLista" class="conf-lista"></div>
     </div>
   </div>
 
@@ -2432,8 +2452,8 @@
   <script src="medicamentos.js?v=20261201c"></script>
   <script src="pdf-documentos.js?v=20261215c"></script>
   <script src="documentos.js?v=20261215d"></script>
-  <script src="prontuario.js?v=20261215u"></script>
-  <script src="agenda.js?v=20261215p"></script>
+  <script src="prontuario.js?v=20261215v"></script>
+  <script src="agenda.js?v=20261215q"></script>
   <script src="financeiro.js?v=20261201c"></script>
   <script src="historico.js?v=20261215a"></script>
   <script src="master-conta.js?v=20261215a"></script>

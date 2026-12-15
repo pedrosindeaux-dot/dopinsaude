@@ -155,6 +155,7 @@
     if (!abaAtiva()) return;
     const prof = isProfissional();
     document.getElementById('btnNovoAgendamento')?.classList.toggle('hidden', !podeAgendar());
+    document.getElementById('btnConfirmacoes')?.classList.toggle('hidden', !podeAgendar());
     document.getElementById('agFiltroProfBox')?.classList.toggle('hidden', prof || modoConsultorio());
     document.querySelector('#tab-agenda .agenda-titulo').textContent = prof ? 'MINHA AGENDA' : 'AGENDA';
     document.getElementById('agDataTitulo').textContent = fmtDataLonga(dataSel);
@@ -391,6 +392,7 @@
     el('agModalTitulo').textContent = edit ? 'EDITAR AGENDAMENTO' : 'NOVO AGENDAMENTO';
     el('agSalvar').textContent = edit ? 'Salvar' : 'Agendar';
     el('agExcluir').classList.toggle('hidden', !edit);
+    el('agWhatsapp')?.classList.toggle('hidden', !(edit && telefoneDoPaciente(agendamento)));
     el('agStatusBox').classList.toggle('hidden', !edit);
     el('agId').value = edit ? agendamento.id : '';
 
@@ -523,6 +525,98 @@
     }
   }
 
+  // ---------- confirmação de consulta pelo WhatsApp ----------
+  const nomeProfissional = (id) => (profissionais().find((d) => d.id === id) || {}).nome || '';
+  const telefoneDoPaciente = (g) => {
+    const pac = (window.db.pacientes || []).find((p) => p.id === g.paciente_id);
+    return window.PacienteUtils?.telefoneWhatsApp?.(pac?.telefone) || null;
+  };
+
+  function mensagemConfirmacao(g) {
+    const primeiroNome = String(g.paciente_nome || '').trim().split(/\s+/)[0] || '';
+    const clinica = (window.db.config?.clinica?.nome || '').trim();
+    const prof = nomeProfissional(g.profissional_id);
+    const [a, m, d] = g.data.split('-').map(Number);
+    const diaSemana = new Date(a, m - 1, d).toLocaleDateString('pt-BR', { weekday: 'long' });
+    const ehAmanha = g.data === somarDias(hoje(), 1);
+    const quando = g.data === hoje() ? 'hoje' : `${ehAmanha ? 'amanhã, ' : ''}${diaSemana}, ${fmtDataCurta(g.data).slice(0, 5)}`;
+    return `Olá, ${primeiroNome}! Tudo bem? ` +
+      `${clinica ? `Aqui é da ${clinica}. ` : ''}` +
+      `Passando para confirmar sua consulta${prof && !modoConsultorio() ? ` com ${prof}` : ''} ${quando}, às ${g.hora}. ` +
+      'Podemos confirmar? Se precisar remarcar, é só responder esta mensagem.';
+  }
+
+  function confirmarPeloWhatsApp(g) {
+    const numero = telefoneDoPaciente(g);
+    if (!numero) {
+      alert('Paciente sem telefone válido no cadastro. Cadastre o celular com DDD, ex.: (85) 99999-9999.');
+      return;
+    }
+    window.PacienteUtils.abrirConversaWhatsApp(numero, mensagemConfirmacao(g));
+  }
+
+  // Lista do dia escolhido (padrão: amanhã) para mandar as confirmações uma a uma
+  async function abrirConfirmacoes() {
+    if (!podeAgendar()) return;
+    const campo = el('confData');
+    if (!campo.value) campo.value = somarDias(hoje(), 1);
+    el('modalConfirmacoes').classList.remove('hidden');
+    await desenharConfirmacoes();
+  }
+
+  async function desenharConfirmacoes() {
+    const iso = el('confData').value;
+    const lista = el('confLista');
+    if (!iso) return;
+    lista.innerHTML = '<p class="hint">Carregando...</p>';
+    try {
+      await carregarMes(mesDe(iso));
+    } catch (err) {
+      lista.innerHTML = `<p class="error-text">${esc(err.message || 'Erro ao carregar a agenda.')}</p>`;
+      return;
+    }
+    const itens = agendamentosDoDia(iso)
+      .filter((g) => g.status === 'agendado' || g.status === 'confirmado')
+      .sort((x, y) => x.hora.localeCompare(y.hora));
+    lista.innerHTML = itens.length
+      ? itens.map((g) => {
+          const temFone = Boolean(telefoneDoPaciente(g));
+          return `<div class="conf-item" data-id="${esc(g.id)}">
+            <strong class="conf-hora">${esc(g.hora)}</strong>
+            <div class="conf-info">
+              <span>${esc(g.paciente_nome)}</span>
+              <small class="hint">${esc(modoConsultorio() ? '' : nomeProfissional(g.profissional_id))}${temFone ? '' : `${modoConsultorio() ? '' : ' · '}sem telefone válido`}</small>
+            </div>
+            <span class="status-tag ${g.status === 'confirmado' ? 'realizado' : 'andamento'}">${esc(STATUS_ROTULO[g.status])}</span>
+            <div class="conf-acoes">
+              <button type="button" class="btn btn-whatsapp btn-sm${temFone ? '' : ' sem-telefone'}" data-acao="whats">WhatsApp</button>
+              ${g.status === 'agendado' ? '<button type="button" class="btn btn-outline btn-sm" data-acao="confirmado">Marcar confirmado</button>' : ''}
+            </div>
+          </div>`;
+        }).join('')
+      : '<p class="hint">Nenhuma consulta agendada para este dia.</p>';
+  }
+
+  async function acaoConfirmacao(e) {
+    const btn = e.target.closest('[data-acao]');
+    if (!btn) return;
+    const id = btn.closest('.conf-item')?.dataset.id;
+    const g = agendamentosDoDia(el('confData').value).find((x) => x.id === id);
+    if (!g) return;
+    if (btn.dataset.acao === 'whats') return confirmarPeloWhatsApp(g);
+    btn.disabled = true;
+    try {
+      await DopinAPI.atualizarAgendamento(g.id, { status: 'confirmado' });
+      await carregarMes(mesDe(g.data), true);
+      await desenharConfirmacoes();
+      desenhar();
+      avisarAlteracao();
+    } catch (err) {
+      alert(`Erro ao confirmar: ${err.message}`);
+      btn.disabled = false;
+    }
+  }
+
   async function excluir() {
     const id = el('agId').value;
     const g = Object.values(Object.fromEntries(cacheMes)).flat().find((x) => x.id === id);
@@ -614,6 +708,18 @@
     el('agCancelar')?.addEventListener('click', fecharModal);
     el('agModalFechar')?.addEventListener('click', fecharModal);
     el('agExcluir')?.addEventListener('click', excluir);
+    el('agWhatsapp')?.addEventListener('click', () => {
+      const id = el('agId').value;
+      const g = Object.values(Object.fromEntries(cacheMes)).flat().find((x) => x.id === id);
+      if (g) confirmarPeloWhatsApp(g);
+    });
+    el('btnConfirmacoes')?.addEventListener('click', abrirConfirmacoes);
+    el('confFechar')?.addEventListener('click', () => el('modalConfirmacoes').classList.add('hidden'));
+    el('modalConfirmacoes')?.addEventListener('click', (e) => {
+      if (e.target.id === 'modalConfirmacoes') el('modalConfirmacoes').classList.add('hidden');
+    });
+    el('confData')?.addEventListener('change', desenharConfirmacoes);
+    el('confLista')?.addEventListener('click', acaoConfirmacao);
     el('modalAgendamento')?.addEventListener('click', (e) => {
       if (e.target.id === 'modalAgendamento') fecharModal();
     });

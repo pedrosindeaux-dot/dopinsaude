@@ -265,10 +265,17 @@
       alert('Telefone do paciente ausente ou inválido. Cadastre com DDD, ex.: (85) 99999-9999.');
       return;
     }
+    abrirConversaWhatsApp(numero);
+  }
+
+  // Abre a conversa (com mensagem pronta, se houver). Computador: WhatsApp Web; celular: o aplicativo.
+  function abrirConversaWhatsApp(numero, texto = '') {
     const celular = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    // Computador: WhatsApp Web (já logado no navegador). Celular: abre o aplicativo.
-    const url = celular ? `https://wa.me/${numero}` : `https://web.whatsapp.com/send?phone=${numero}`;
+    const msg = texto ? encodeURIComponent(texto) : '';
+    const url = celular
+      ? `https://wa.me/${numero}${msg ? `?text=${msg}` : ''}`
+      : `https://web.whatsapp.com/send?phone=${numero}${msg ? `&text=${msg}` : ''}`;
     window.open(url, '_blank', 'noopener');
   }
 
@@ -1606,6 +1613,8 @@
     precisaResponsavel,
     isCadastroPendente,
     podeVerContato,
+    telefoneWhatsApp,
+    abrirConversaWhatsApp,
     tagPendente,
     avisarCPFDuplicado
   };

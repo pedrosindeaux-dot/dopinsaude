@@ -1648,7 +1648,7 @@ export default {
 
         // 2) Apaga todos os dados da clínica numa única transação (filhos antes dos pais)
         const tabelas = [
-          'documentos_emitidos', 'documentos', 'evolucoes_clinicas', 'prontuarios', 'planos_tratamento', 'procedimentos_paciente',
+          'documentos_emitidos', 'documentos', 'evolucoes_clinicas', 'procedimentos_paciente',
           'pagamentos_pacientes', 'atendimentos', 'agendamentos', 'solicitacoes_edicao', 'pagamentos_funcionarios', 'funcionarios',
           'caixa_movimentos', 'saidas', 'pagamentos_dentistas', 'banco_medicamentos', 'pacientes', 'especialidades',
           'taxas_pagamento', 'categorias_saida', 'assinaturas', 'logs_auditoria', 'usuarios'
@@ -3505,7 +3505,6 @@ export default {
       const formData = await request.formData();
       const ficheiro = formData.get('arquivo');
       const pacienteId = formData.get('paciente_id');
-      const prontuarioId = formData.get('prontuario_id') || null;
       const categoria = formData.get('categoria') || 'exame';
 
       if (!ficheiro || typeof ficheiro === 'string' || !pacienteId) {
@@ -3528,10 +3527,10 @@ export default {
 
       await env.DB.prepare(
         `INSERT INTO documentos
-         (id, clinica_id, paciente_id, prontuario_id, enviado_por_usuario_id, nome_original, r2_key, mime_type, tamanho_bytes, categoria)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (id, clinica_id, paciente_id, enviado_por_usuario_id, nome_original, r2_key, mime_type, tamanho_bytes, categoria)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
-        docId, cid, pacienteId, prontuarioId, sessao.usuario_id,
+        docId, cid, pacienteId, sessao.usuario_id,
         ficheiro.name || `documento.${extensao}`, r2Key, ficheiro.type, ficheiro.size, categoria
       ).run();
 

@@ -182,3 +182,19 @@ test('histórico de alterações: só a Administração, só da própria clínic
   assert.equal(r.json.registros[1].usuario_nome, 'Recepção Um');
   assert.equal(r.json.registros[0].criado_em, '2026-12-10 23:00:00');
 });
+
+test('anexo do paciente: envia, lista e exclui', async () => {
+  const { env, tokens, db } = await novoAmbiente();
+  const { default: worker } = await import('../_worker/worker.js');
+  const fd = new FormData();
+  fd.append('arquivo', new File([new Uint8Array([1, 2, 3])], 'exame.pdf', { type: 'application/pdf' }));
+  fd.append('paciente_id', 'p1');
+  const r = await worker.fetch(new Request('https://api.teste/documentos/upload', {
+    method: 'POST', headers: { Authorization: `Bearer ${tokens.adm1}` }, body: fd
+  }), env);
+  assert.equal(r.status, 201);
+  const { documento_id } = await r.json();
+  assert.equal(db.prepare('SELECT nome_original FROM documentos WHERE id = ?').get(documento_id).nome_original, 'exame.pdf');
+  db.exec("DELETE FROM pacientes WHERE id = 'p1'");
+  assert.equal(db.prepare('SELECT count(*) n FROM documentos').get().n, 0);
+});

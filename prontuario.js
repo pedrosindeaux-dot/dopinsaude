@@ -565,12 +565,23 @@
 
     document.getElementById('btnCancelarEditEvol')?.addEventListener('click', resetarFormEvolucao);
 
+    // Ao escolher o arquivo, sugere o nome dele (sem extensão) para o usuário ajustar
+    document.getElementById('docArquivo')?.addEventListener('change', (e) => {
+      const campo = document.getElementById('docNome');
+      const f = e.target.files?.[0];
+      if (!campo || !f) return;
+      campo.value = f.name.replace(/\.[a-z0-9]{1,5}$/i, '');
+      campo.focus();
+      campo.select();
+    });
+
     // Upload de Exames / Anexos (R2)
     document.getElementById('formUploadDocumento')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!pacienteAtualId) return;
-      const arquivo = document.getElementById('docArquivo')?.files?.[0];
-      if (!arquivo) return;
+      const original = document.getElementById('docArquivo')?.files?.[0];
+      if (!original) return;
+      const arquivo = renomearArquivo(original, document.getElementById('docNome')?.value);
 
       const btn = document.getElementById('btnEnviarDocumento');
       btn.disabled = true;
@@ -591,6 +602,15 @@
         if (typeof lucide !== 'undefined') lucide.createIcons();
       }
     });
+  }
+
+  // Nome digitado pelo usuário + extensão do arquivo escolhido (ex.: "Panorâmica inicial.jpg")
+  function renomearArquivo(arquivo, nomeDigitado) {
+    const nome = String(nomeDigitado || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!nome) return arquivo;
+    const ext = (arquivo.name.match(/\.[a-z0-9]{1,5}$/i) || [''])[0];
+    const final = ext && !nome.toLowerCase().endsWith(ext.toLowerCase()) ? nome + ext : nome;
+    return new File([arquivo], final, { type: arquivo.type, lastModified: arquivo.lastModified });
   }
 
   function aplicarPermissoesFormPaciente() {
@@ -1379,7 +1399,7 @@
     const tbody = document.getElementById('listaDocumentosBody');
     if (!tbody) return;
     if (documentosAtuais.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4">Nenhum arquivo anexado para este paciente.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5">Nenhum arquivo anexado para este paciente.</td></tr>';
       return;
     }
 
@@ -1387,16 +1407,137 @@
       .map(
         (doc) => `
         <tr>
+          <td class="doc-thumb-col">
+            <button type="button" class="doc-thumb" data-doc-id="${window.escapeHTML(doc.id)}" title="Abrir ${window.escapeHTML(doc.nome_original)}" onclick="ProntuarioModule.visualizarDocumento('${window.escapeHTML(doc.id)}')">
+              <i data-lucide="${iconeDocumento(doc.mime_type)}"></i>
+            </button>
+          </td>
           <td><strong>${window.escapeHTML(doc.nome_original)}</strong></td>
           <td>${window.escapeHTML(doc.categoria || 'exame')}</td>
           <td>${fmtTamanhoBytes(doc.tamanho_bytes)}</td>
-          <td class="item-actions">
-            <button type="button" class="btn-edit-sm" onclick="ProntuarioModule.visualizarDocumento('${window.escapeHTML(doc.id)}')">Abrir</button>
-            <button type="button" class="btn-danger-sm" onclick="ProntuarioModule.excluirDocumento('${window.escapeHTML(doc.id)}')">Excluir</button>
+          <td>
+            <div class="item-actions">
+              <button type="button" class="btn-edit-sm" onclick="ProntuarioModule.visualizarDocumento('${window.escapeHTML(doc.id)}')">Abrir</button>
+              <button type="button" class="btn-danger-sm" onclick="ProntuarioModule.excluirDocumento('${window.escapeHTML(doc.id)}')">Excluir</button>
+            </div>
           </td>
         </tr>`
       )
       .join('');
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+    carregarMiniaturas(documentosAtuais);
+  }
+
+  // ---------- Miniaturas dos anexos ----------
+  // Imagens: a própria foto reduzida. PDF: a 1ª página (pdf.js, carregado só quando precisa).
+  // Ficam guardadas na memória por id para não baixar de novo a cada atualização da lista.
+  const miniaturas = new Map(); // id -> dataURL | null (sem miniatura)
+  const PDFJS_URL = 'https://unpkg.com/pdfjs-dist@4.10.38/legacy/build/pdf.min.mjs';
+  const PDFJS_WORKER_URL = 'https://unpkg.com/pdfjs-dist@4.10.38/legacy/build/pdf.worker.min.mjs';
+  const THUMB_PX = 112; // 2x do tamanho exibido, fica nítido em telas retina
+  let pdfjsPromise = null;
+
+  function iconeDocumento(mime) {
+    if (String(mime || '').startsWith('image/')) return 'image';
+    if (mime === 'application/pdf') return 'file-text';
+    return 'file';
+  }
+
+  function carregarPdfJs() {
+    if (!pdfjsPromise) {
+      pdfjsPromise = import(PDFJS_URL).then((lib) => {
+        lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+        return lib;
+      }).catch((err) => { pdfjsPromise = null; throw err; });
+    }
+    return pdfjsPromise;
+  }
+
+  function canvasParaMiniatura(origem, largura, altura) {
+    const escala = Math.min(1, THUMB_PX / Math.max(largura, altura));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(largura * escala));
+    c.height = Math.max(1, Math.round(altura * escala));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(origem, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.8);
+  }
+
+  async function miniaturaImagem(blob) {
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = url;
+      await img.decode();
+      return canvasParaMiniatura(img, img.naturalWidth, img.naturalHeight);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function miniaturaPdf(blob) {
+    const pdfjs = await carregarPdfJs();
+    const pdf = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+    try {
+      const pagina = await pdf.getPage(1);
+      const base = pagina.getViewport({ scale: 1 });
+      const viewport = pagina.getViewport({ scale: THUMB_PX / Math.max(base.width, base.height) });
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(viewport.width);
+      c.height = Math.ceil(viewport.height);
+      await pagina.render({ canvasContext: c.getContext('2d'), viewport, background: '#ffffff' }).promise;
+      return c.toDataURL('image/jpeg', 0.8);
+    } finally {
+      pdf.destroy();
+    }
+  }
+
+  async function gerarMiniatura(doc) {
+    const mime = String(doc.mime_type || '');
+    if (!mime.startsWith('image/') && mime !== 'application/pdf') return null;
+    const blob = await DopinAPI.baixarArquivoBlob(doc.id);
+    return mime === 'application/pdf' ? miniaturaPdf(blob) : miniaturaImagem(blob);
+  }
+
+  function aplicarMiniatura(docId, dataUrl) {
+    if (!dataUrl) return;
+    document.querySelectorAll('#listaDocumentosBody .doc-thumb').forEach((btn) => {
+      if (btn.dataset.docId !== docId) return;
+      btn.innerHTML = '';
+      const img = document.createElement('img');
+      img.src = dataUrl;
+      img.alt = '';
+      btn.appendChild(img);
+      btn.classList.add('com-imagem');
+    });
+  }
+
+  async function carregarMiniaturas(docs) {
+    const fila = [];
+    docs.forEach((doc) => {
+      if (miniaturas.has(doc.id)) aplicarMiniatura(doc.id, miniaturas.get(doc.id));
+      else fila.push(doc);
+    });
+    if (!fila.length || !navigator.onLine) return;
+    // Até 3 downloads por vez para não travar a conexão do consultório
+    const trabalhar = async () => {
+      while (fila.length) {
+        const doc = fila.shift();
+        try {
+          const dataUrl = await gerarMiniatura(doc);
+          miniaturas.set(doc.id, dataUrl);
+          aplicarMiniatura(doc.id, dataUrl);
+        } catch (err) {
+          // Sem miniatura: fica o ícone. Sem internet tenta de novo depois; arquivo ilegível não tenta mais.
+          if (navigator.onLine) miniaturas.set(doc.id, null);
+          console.warn('Miniatura indisponível:', doc.nome_original, err);
+        }
+      }
+    };
+    await Promise.all([trabalhar(), trabalhar(), trabalhar()]);
   }
 
   async function visualizarDocumento(docId) {

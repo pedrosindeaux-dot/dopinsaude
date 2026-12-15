@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261215o" />
+  <link rel="stylesheet" href="style.css?v=20261215t" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -889,6 +889,11 @@
                     <label>Arquivo (JPG, PNG, WEBP ou PDF — máx. 10 MB) *</label>
                     <input type="file" id="docArquivo" accept="image/jpeg,image/png,image/webp,application/pdf" required />
                   </div>
+                  <div class="form-group">
+                    <label for="docNome">Nome do arquivo</label>
+                    <input type="text" id="docNome" maxlength="120" placeholder="Ex.: Panorâmica inicial" />
+                    <span class="hint">Opcional. Se deixar em branco, fica o nome original do arquivo.</span>
+                  </div>
                   <div class="form-actions">
                     <button type="submit" id="btnEnviarDocumento" class="btn btn-primary">
                       <i data-lucide="upload-cloud"></i> Enviar Arquivo Seguro
@@ -900,6 +905,7 @@
                   <table id="tabelaDocumentos">
                     <thead>
                       <tr>
+                        <th class="doc-thumb-col"></th>
                         <th>Arquivo</th>
                         <th>Categoria</th>
                         <th>Tamanho</th>
@@ -2379,7 +2385,7 @@
   <script src="medicamentos.js?v=20261201c"></script>
   <script src="pdf-documentos.js?v=20261215c"></script>
   <script src="documentos.js?v=20261215d"></script>
-  <script src="prontuario.js?v=20261215o"></script>
+  <script src="prontuario.js?v=20261215t"></script>
   <script src="agenda.js?v=20261215o"></script>
   <script src="financeiro.js?v=20261201c"></script>
   <script src="master-conta.js?v=20261215a"></script>

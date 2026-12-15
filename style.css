@@ -4036,3 +4036,48 @@ body.modo-consultorio:not(.visao-prontuarios) #cardListaPacientes { display: non
 .dopin-offline-lista li div { display: flex; flex-direction: column; gap: 2px; }
 .dopin-offline-lista small { color: var(--text-muted); }
 .dopin-offline-lista li.falha small { color: var(--danger); }
+
+/* Miniaturas dos anexos do paciente (Exames & Anexos) */
+#tabelaDocumentos .doc-thumb-col {
+  width: 72px;
+}
+.doc-thumb {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--turquoise-50);
+  color: var(--turquoise-600);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.doc-thumb:hover,
+.doc-thumb:focus-visible {
+  border-color: var(--turquoise-500);
+  box-shadow: 0 0 0 3px var(--turquoise-100);
+  outline: none;
+}
+.doc-thumb.com-imagem {
+  background: var(--white);
+}
+.doc-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.doc-thumb svg {
+  width: 24px;
+  height: 24px;
+}
+#tabelaDocumentos td {
+  vertical-align: middle;
+}
+table.tabela-cards#tabelaDocumentos td > .item-actions {
+  justify-content: flex-end;
+}

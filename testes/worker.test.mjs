@@ -115,3 +115,19 @@ test('assinatura suspensa bloqueia com 402', async () => {
   assert.equal(r.status, 402);
   assert.equal(r.json.codigo, 'ASSINATURA_BLOQUEADA');
 });
+
+test('evolução clínica: edita só o autor; exclui só a Administração (com registro)', async () => {
+  const { chamar, db } = await novoAmbiente();
+  const nova = await chamar('POST', '/pacientes/p1/evolucoes', { data_atendimento: hojeBrasilia(), descricao: 'Restauração 16' }, 'pro1');
+  assert.equal(nova.status, 201);
+  const rota = `/pacientes/p1/evolucoes/${nova.json.id}`;
+  const corpo = { data_atendimento: hojeBrasilia(), descricao: 'Alterada' };
+  assert.equal((await chamar('PUT', rota, corpo, 'pro2')).status, 403);
+  assert.equal((await chamar('PUT', rota, corpo, 'adm1')).status, 403);
+  assert.equal((await chamar('PUT', rota, corpo, 'pro1')).status, 200);
+  assert.equal((await chamar('DELETE', rota, undefined, 'pro1')).status, 403);
+  assert.equal((await chamar('DELETE', rota, undefined, 'rec1')).status, 403);
+  assert.equal((await chamar('DELETE', rota, undefined, 'adm1')).status, 200);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM evolucoes_clinicas').get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM logs_auditoria WHERE acao = 'EVOLUCAO_EXCLUIDA'").get().n, 1);
+});

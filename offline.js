@@ -392,7 +392,7 @@
           const linha = { ...item.body, paciente_id: sl[1], criado_em: item.criadoEm, _pendente: true };
           if (sl[2] === 'evolucoes') {
             linha.profissional_nome = window.sessaoAtual?.usuario || '';
-            linha.profissional_id = window.sessaoAtual?.dentistaId || null;
+            linha.profissional_id = window.sessaoAtual?.usuarioId || window.sessaoAtual?.dentistaId || null;
           }
           if (sl[2] === 'procedimentos') {
             linha.status = linha.status || 'Pendente';

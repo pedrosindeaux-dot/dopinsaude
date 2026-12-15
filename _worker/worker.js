@@ -3306,18 +3306,34 @@ export default {
       if (!b?.data_atendimento || !b?.descricao) {
         return responderJson(request, { erro: 'Informe a data e a descrição.' }, 400);
       }
+      const evol = await env.DB.prepare('SELECT profissional_id FROM evolucoes_clinicas WHERE id = ? AND paciente_id = ? AND clinica_id = ?')
+        .bind(evolId, pacId, cid).first();
+      if (!evol) return responderJson(request, { erro: 'Evolução não encontrada.' }, 404);
+      // Registro do prontuário: só quem escreveu pode alterar
+      if (evol.profissional_id !== sessao.usuario_id) {
+        return responderJson(request, { erro: 'Somente o profissional que escreveu esta evolução pode editá-la.' }, 403);
+      }
       await env.DB.prepare(
         `UPDATE evolucoes_clinicas SET data_atendimento = ?, descricao = ?, atualizado_em = datetime('now')
          WHERE id = ? AND paciente_id = ? AND clinica_id = ?`
-      ).bind(b.data_atendimento, b.descricao.trim(), evolId, pacId, cid).run();
+      ).bind(b.data_atendimento, String(b.descricao).trim(), evolId, pacId, cid).run();
       return responderJson(request, { status: 'ok' });
     }
 
     if (matchEvolItem && request.method === 'DELETE') {
       const [, pacId, evolId] = matchEvolItem;
+      if (sessao.perfil !== 'Administração') {
+        return responderJson(request, { erro: 'Somente a Administração pode excluir uma evolução clínica.' }, 403);
+      }
+      const evol = await env.DB.prepare('SELECT * FROM evolucoes_clinicas WHERE id = ? AND paciente_id = ? AND clinica_id = ?')
+        .bind(evolId, pacId, cid).first();
+      if (!evol) return responderJson(request, { status: 'ok' });
       await env.DB.prepare(
         'DELETE FROM evolucoes_clinicas WHERE id = ? AND paciente_id = ? AND clinica_id = ?'
       ).bind(evolId, pacId, cid).run();
+      await registrarLog(env, cid, sessao.usuario_id, 'EVOLUCAO_EXCLUIDA', JSON.stringify({
+        paciente_id: pacId, data: evol.data_atendimento, profissional: evol.profissional_nome, descricao: evol.descricao
+      }));
       return responderJson(request, { status: 'ok' });
     }
 

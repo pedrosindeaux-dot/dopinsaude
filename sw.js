@@ -19,6 +19,7 @@ const ARQUIVOS = [
   'agenda.js',
   'financeiro.js',
   'historico.js',
+  'exportar.js',
   'master-conta.js',
   'master-precos.js',
   'master-excluir.js',

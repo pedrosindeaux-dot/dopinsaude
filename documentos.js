@@ -27,18 +27,21 @@
       // Consultório: dados do Perfil Profissional; sem logo própria, usa a logo padrão do DôPin Saúde
       const profNome = c.profissionalNome || u.usuario || 'Profissional Responsável';
       const nome = c.nome || profNome;
-      const subtitulo = [nome !== profNome ? profNome : '', c.profissionalEspecialidade || ''].filter(Boolean).join(' — ');
+      // O nome do profissional só entra no subtítulo se ainda não estiver no nome em destaque
+      const normal = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      const profNoNome = normal(nome).includes(normal(profNome));
+      const subtitulo = [profNoNome ? '' : profNome, c.profissionalEspecialidade || ''].filter(Boolean).join(' — ');
       return {
         clinicaNome: nome,
         subtitulo,
         clinicaRazao: '',
-        clinicaCnpj: c.cnpj || '',
+        clinicaCnpj: '', // consultório: cabeçalho enxuto (nome, CRO, especialidade, endereço e telefone)
         clinicaCro: c.cro || '',
         croSemRotulo: true,
         clinicaTelefone: c.telefone || '',
         clinicaEmail: c.email || '',
         clinicaEndereco: c.endereco || '',
-        logoDataUrl: window.clinicLogoDataUrl || window.logoPadraoDopinDataUrl || '',
+        logoDataUrl: window.clinicLogoDocDataUrl || window.clinicLogoDataUrl || window.logoPadraoDopinDataUrl || '',
         profissionalNome: profNome
       };
     }
@@ -50,7 +53,7 @@
       clinicaTelefone: c.telefone || '',
       clinicaEmail: c.email || '',
       clinicaEndereco: c.endereco || '',
-      logoDataUrl: window.clinicLogoDataUrl || '',
+      logoDataUrl: window.clinicLogoDocDataUrl || window.clinicLogoDataUrl || '',
       profissionalNome: u.usuario || 'Profissional Responsável'
     };
   }
@@ -514,25 +517,18 @@
 
   // ==================== MOTOR DE IMPRESSÃO / PDF COM LOGO DO R2 ====================
   function montarCabecalhoHTML(cab) {
-    const logo = cab.logoDataUrl
-      ? `<img src="${cab.logoDataUrl}" style="max-height:60px; max-width:150px; object-fit:contain;" />`
-      : '';
-    const info = [
-      cab.subtitulo || '',
-      cab.clinicaRazao ? cab.clinicaRazao : '',
-      cab.clinicaCnpj ? `CNPJ/CPF: ${cab.clinicaCnpj}` : '',
-      cab.clinicaCro ? (cab.croSemRotulo ? cab.clinicaCro : `CRO: ${cab.clinicaCro}`) : '',
-      cab.clinicaTelefone ? `Tel: ${cab.clinicaTelefone}` : '',
-      cab.clinicaEndereco ? cab.clinicaEndereco : ''
-    ].filter(Boolean).join(' • ');
-
+    const L = window.PdfDocumentos.linhasCabecalho(cab);
+    const esc = window.escapeHTML;
+    const logo = cab.logoDataUrl ? `<img class="doc-logo" src="${cab.logoDataUrl}" alt="" />` : '';
     return `
       <div class="doc-head">
         <div class="doc-brand">
           ${logo}
-          <div>
-            <h2>${window.escapeHTML(cab.clinicaNome)}</h2>
-            <p>${window.escapeHTML(info)}</p>
+          <div class="doc-brand-info">
+            <h2>${esc(L.nome)}</h2>
+            ${L.cro ? `<p class="doc-cro">${esc(L.cro)}</p>` : ''}
+            ${L.detalhe ? `<p class="doc-detalhe">${esc(L.detalhe)}</p>` : ''}
+            ${L.contato ? `<p class="doc-contato">${esc(L.contato)}</p>` : ''}
           </div>
         </div>
       </div>`;

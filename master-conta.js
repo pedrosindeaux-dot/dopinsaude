@@ -48,6 +48,8 @@
     btn.disabled = true;
     try {
       const r = await DopinAPI.masterAlterarSenha(payload);
+      // A troca de senha invalida as sessões Master antigas: guarda o token novo no mesmo lugar do atual
+      if (r.token) DopinAPI.setToken(r.token, Boolean(localStorage.getItem(TOKEN_KEY)));
       e.target.reset();
       mensagem(msg, r.mensagem || 'Senha alterada com sucesso.', 'ok');
       await carregar();

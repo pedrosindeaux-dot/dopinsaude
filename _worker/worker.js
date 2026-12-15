@@ -362,7 +362,125 @@ async function lerContaMaster(env) {
 
 async function senhaMasterConfere(env, senha, conta) {
   if (conta?.senha_hash) return verificarSenha(String(senha), conta.senha_hash);
-  return Boolean(env.MASTER_PASSWORD) && String(senha) === String(env.MASTER_PASSWORD);
+  return Boolean(env.MASTER_PASSWORD) && (await iguaisSeguro(String(senha), String(env.MASTER_PASSWORD)));
+}
+
+// Sessão Master: expira mais cedo e carrega uma "versão" derivada da senha master atual (hash no D1
+// ou Secret MASTER_PASSWORD). Assim, só o JWT_SECRET não basta para forjar um token Master, e trocar
+// a senha master derruba as sessões Master antigas.
+const VALIDADE_TOKEN_MASTER_S = 4 * 60 * 60; // 4 horas
+
+async function versaoSenhaMaster(env, conta) {
+  const base = conta?.senha_hash || env.MASTER_PASSWORD || '';
+  if (!base) return '';
+  return (await sha256Hex(`dopin-master-v1:${base}`)).slice(0, 32);
+}
+
+async function emitirTokenMaster(env, conta) {
+  return assinarToken(
+    { usuario_id: 'MASTER', clinica_id: 'MASTER', perfil: 'SuperAdmin', nome: 'Master DôPin', mv: await versaoSenhaMaster(env, conta) },
+    env.JWT_SECRET,
+    VALIDADE_TOKEN_MASTER_S
+  );
+}
+
+async function sessaoMasterValida(env, sessao) {
+  if (sessao?.perfil !== 'SuperAdmin' || sessao.usuario_id !== 'MASTER') return false;
+  const esperado = await versaoSenhaMaster(env, await lerContaMaster(env));
+  return Boolean(esperado) && (await iguaisSeguro(String(sessao.mv || ''), esperado));
+}
+
+// ==================== LIMITE DE TENTATIVAS DE LOGIN (BLOQUEIO TEMPORÁRIO) ====================
+// Conta falhas por usuário digitado ("u:<login>") e por IP ("ip:<ip>") numa janela de tempo.
+// Ao estourar o limite, bloqueia novas tentativas até o fim do bloqueio (vale também para o Master).
+// Usuário inexistente conta igual a senha errada, para não revelar quais logins existem.
+const LOGIN_JANELA_S = 15 * 60;          // janela de contagem das falhas
+const LOGIN_BLOQUEIO_S = 15 * 60;        // duração do bloqueio
+const LOGIN_MAX_FALHAS_USUARIO = 5;      // falhas seguidas no mesmo login
+const LOGIN_MAX_FALHAS_IP = 20;          // falhas do mesmo IP (vários logins)
+let tabelaTentativasPronta = false;
+
+async function garantirTabelaTentativas(env) {
+  if (tabelaTentativasPronta) return;
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS login_tentativas (
+       chave TEXT PRIMARY KEY,
+       falhas INTEGER NOT NULL DEFAULT 0,
+       primeira_falha INTEGER NOT NULL,
+       bloqueado_ate INTEGER NOT NULL DEFAULT 0
+     )`
+  ).run();
+  tabelaTentativasPronta = true;
+}
+
+function chavesTentativa(request, usuario) {
+  const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() || '';
+  return { usuario: `u:${usuario}`, ip: ip ? `ip:${ip}` : null };
+}
+
+// Retorna quantos segundos faltam de bloqueio (0 = liberado). Em erro de banco, não bloqueia.
+async function segundosBloqueioLogin(env, chaves) {
+  try {
+    await garantirTabelaTentativas(env);
+    const agora = Math.floor(Date.now() / 1000);
+    const lista = [chaves.usuario, chaves.ip].filter(Boolean);
+    const { results } = await env.DB.prepare(
+      `SELECT MAX(bloqueado_ate) AS ate FROM login_tentativas WHERE chave IN (${lista.map(() => '?').join(',')})`
+    ).bind(...lista).all();
+    const ate = Number(results?.[0]?.ate || 0);
+    return ate > agora ? ate - agora : 0;
+  } catch {
+    return 0;
+  }
+}
+
+// Soma uma falha em cada chave; devolve true se esta falha acabou de gerar um bloqueio.
+async function registrarFalhaLogin(env, chaves) {
+  try {
+    await garantirTabelaTentativas(env);
+    const agora = Math.floor(Date.now() / 1000);
+    const inicioJanela = agora - LOGIN_JANELA_S;
+    let bloqueou = false;
+    const regras = [[chaves.usuario, LOGIN_MAX_FALHAS_USUARIO], [chaves.ip, LOGIN_MAX_FALHAS_IP]];
+    for (const [chave, limite] of regras) {
+      if (!chave) continue;
+      // Falhas antigas (fora da janela) ou de um bloqueio já vencido recomeçam a contagem do zero
+      const linha = await env.DB.prepare(
+        `INSERT INTO login_tentativas (chave, falhas, primeira_falha, bloqueado_ate) VALUES (?, 1, ?, 0)
+         ON CONFLICT(chave) DO UPDATE SET
+           falhas = CASE WHEN primeira_falha < ? OR (bloqueado_ate > 0 AND bloqueado_ate <= ?) THEN 1 ELSE falhas + 1 END,
+           primeira_falha = CASE WHEN primeira_falha < ? OR (bloqueado_ate > 0 AND bloqueado_ate <= ?) THEN ? ELSE primeira_falha END,
+           bloqueado_ate = CASE WHEN bloqueado_ate > 0 AND bloqueado_ate <= ? THEN 0 ELSE bloqueado_ate END
+         RETURNING falhas, bloqueado_ate`
+      ).bind(chave, agora, inicioJanela, agora, inicioJanela, agora, agora, agora).first();
+      if (linha && Number(linha.falhas) >= limite && Number(linha.bloqueado_ate) <= agora) {
+        await env.DB.prepare('UPDATE login_tentativas SET bloqueado_ate = ? WHERE chave = ?')
+          .bind(agora + LOGIN_BLOQUEIO_S, chave).run();
+        bloqueou = true;
+      }
+    }
+    return bloqueou;
+  } catch {
+    return false;
+  }
+}
+
+async function limparTentativasLogin(env, chaveUsuario) {
+  try {
+    await garantirTabelaTentativas(env);
+    await env.DB.prepare('DELETE FROM login_tentativas WHERE chave = ?').bind(chaveUsuario).run();
+  } catch {
+    // sem efeito no login
+  }
+}
+
+function respostaLoginBloqueado(request, segundos) {
+  const minutos = Math.max(1, Math.ceil(segundos / 60));
+  return responderJson(request, {
+    erro: `Muitas tentativas de login sem sucesso. Por segurança, o acesso foi bloqueado temporariamente. Tente novamente em ${minutos} minuto${minutos > 1 ? 's' : ''}.`,
+    bloqueado: true,
+    tentar_novamente_em: segundos
+  }, 429);
 }
 
 async function sha256Hex(texto) {
@@ -477,10 +595,11 @@ function base64UrlDecode(str) {
   return atob(padded);
 }
 
-async function assinarToken(payload, secret) {
+async function assinarToken(payload, secret, validadeS = 60 * 60 * 12) {
   const header = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const agoraS = Math.floor(Date.now() / 1000);
   const body = base64UrlEncode(
-    JSON.stringify({ ...payload, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 12 })
+    JSON.stringify({ ...payload, iat: agoraS, exp: agoraS + validadeS })
   );
   const dados = `${header}.${body}`;
   const chave = await crypto.subtle.importKey(
@@ -837,6 +956,15 @@ async function lerVerificacaoAsaas(env) {
   }
 }
 
+// Nome de arquivo seguro para o header Content-Disposition (aspas, quebras de linha e
+// caracteres de controle não quebram o header; acentos vão em filename* UTF-8).
+function contentDispositionInline(nome, mime) {
+  const extensao = MIME_PERMITIDOS[mime] || 'bin';
+  const limpo = String(nome || '').replace(/[\u0000-\u001f\u007f"\\/]/g, '_').trim().slice(0, 150) || `documento.${extensao}`;
+  const ascii = limpo.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/[;%]/g, '_') || `documento.${extensao}`;
+  return `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(limpo)}`;
+}
+
 // ==================== ROUTER PRINCIPAL ====================
 export default {
   // Cron Trigger (configurado no painel do Worker): verificação diária da chave do Asaas
@@ -932,17 +1060,24 @@ export default {
       const userDigitado = body.usuario.trim().toLowerCase();
       const senhaDigitada = String(body.senha);
 
+      // Limite de tentativas: bloqueado responde 429 antes mesmo de conferir a senha
+      const chavesLogin = chavesTentativa(request, userDigitado);
+      const restanteBloqueio = await segundosBloqueioLogin(env, chavesLogin);
+      if (restanteBloqueio > 0) return respostaLoginBloqueado(request, restanteBloqueio);
+
       // Acesso Master: usuário do Secret MASTER_USER; senha do D1 (se já trocada) ou do Secret MASTER_PASSWORD
       if (env.MASTER_USER && userDigitado === String(env.MASTER_USER).trim().toLowerCase()) {
         const contaMaster = await lerContaMaster(env);
         if (!(await senhaMasterConfere(env, senhaDigitada, contaMaster))) {
           await registrarLog(env, 'MASTER', 'MASTER', 'LOGIN_MASTER_FALHOU', '');
+          if (await registrarFalhaLogin(env, chavesLogin)) {
+            await registrarLog(env, 'MASTER', 'MASTER', 'LOGIN_BLOQUEADO', JSON.stringify({ usuario: userDigitado, ip: chavesLogin.ip?.slice(3) || null }));
+            return respostaLoginBloqueado(request, LOGIN_BLOQUEIO_S);
+          }
           return responderJson(request, { erro: 'Usuário ou senha incorretos.' }, 401);
         }
-        const tokenMaster = await assinarToken(
-          { usuario_id: 'MASTER', clinica_id: 'MASTER', perfil: 'SuperAdmin', nome: 'Master DôPin' },
-          env.JWT_SECRET
-        );
+        await limparTentativasLogin(env, chavesLogin.usuario);
+        const tokenMaster = await emitirTokenMaster(env, contaMaster);
         return responderJson(request, {
           status: 'ok',
           token: tokenMaster,
@@ -962,8 +1097,14 @@ export default {
       ).bind(userDigitado).first();
 
       if (!utilizador || !(await verificarSenha(senhaDigitada, utilizador.senha_hash))) {
+        if (await registrarFalhaLogin(env, chavesLogin)) {
+          await registrarLog(env, utilizador?.clinica_id || 'SISTEMA', utilizador?.id || null, 'LOGIN_BLOQUEADO',
+            JSON.stringify({ usuario: userDigitado, ip: chavesLogin.ip?.slice(3) || null }));
+          return respostaLoginBloqueado(request, LOGIN_BLOQUEIO_S);
+        }
         return responderJson(request, { erro: 'Usuário ou senha incorretos.' }, 401);
       }
+      await limparTentativasLogin(env, chavesLogin.usuario);
 
       const clinica = await env.DB.prepare(
         'SELECT * FROM clinicas WHERE id = ?'
@@ -1089,6 +1230,7 @@ export default {
         ).bind(novoHash)
       ]);
       await registrarLog(env, 'MASTER', 'MASTER', 'SENHA_MASTER_REDEFINIDA_POR_EMAIL', '');
+      if (env.MASTER_USER) await limparTentativasLogin(env, `u:${String(env.MASTER_USER).trim().toLowerCase()}`);
       return responderJson(request, { status: 'ok', mensagem: 'Senha redefinida. Entre com a nova senha.' });
     }
 
@@ -1174,7 +1316,7 @@ export default {
     if (path === '/admin/toggle-exempt' && request.method === 'POST') {
       const sessaoAdm = await autenticarRequisicao(request, env);
       const viaChave = env.ADMIN_SECRET && (await iguaisSeguro(request.headers.get('x-admin-secret'), env.ADMIN_SECRET));
-      if (!viaChave && sessaoAdm?.perfil !== 'SuperAdmin') {
+      if (!viaChave && !(await sessaoMasterValida(env, sessaoAdm))) {
         return responderJson(request, { erro: 'Não autorizado.' }, 401);
       }
       const b = await request.json().catch(() => null);
@@ -1203,6 +1345,23 @@ export default {
     const sessao = await autenticarRequisicao(request, env);
     if (!sessao) {
       return responderJson(request, { erro: 'Sessão expirada ou não autorizada.' }, 401);
+    }
+
+    if (sessao.perfil === 'SuperAdmin') {
+      if (!(await sessaoMasterValida(env, sessao))) {
+        return responderJson(request, { erro: 'Sessão expirada ou não autorizada.' }, 401);
+      }
+    } else {
+      // O token vale 12 h: confere a cada requisição se o usuário continua ativo na mesma clínica,
+      // para que desativar um funcionário corte o acesso na hora. O perfil vem do banco (mudança vale já).
+      const usuarioAtual = await env.DB.prepare(
+        'SELECT perfil, nome FROM usuarios WHERE id = ? AND clinica_id = ? AND ativo = 1'
+      ).bind(String(sessao.usuario_id || ''), String(sessao.clinica_id || '')).first();
+      if (!usuarioAtual) {
+        return responderJson(request, { erro: 'Sessão encerrada: este acesso foi desativado ou removido. Fale com a Administração da clínica.' }, 401);
+      }
+      sessao.perfil = usuarioAtual.perfil;
+      sessao.nome = usuarioAtual.nome;
     }
 
     const cid = sessao.clinica_id;
@@ -1576,6 +1735,7 @@ export default {
         const novoHash = await gerarHashSenha(b.nova_senha_provisoria);
         await env.DB.prepare('UPDATE usuarios SET senha_hash = ?, trocar_senha = 1 WHERE id = ?')
           .bind(novoHash, adminUser.id).run();
+        await limparTentativasLogin(env, `u:${adminUser.usuario}`);
 
         return responderJson(request, { status: 'ok', usuario: adminUser.usuario });
       }
@@ -1611,7 +1771,8 @@ export default {
         ).bind(await gerarHashSenha(nova)).run();
         await env.DB.prepare('UPDATE master_reset_tokens SET usado = 1 WHERE usado = 0').run(); // links antigos deixam de valer
         await registrarLog(env, 'MASTER', 'MASTER', 'SENHA_MASTER_ALTERADA', '');
-        return responderJson(request, { status: 'ok', mensagem: 'Senha master alterada com sucesso.' });
+        const tokenNovo = await emitirTokenMaster(env, await lerContaMaster(env));
+        return responderJson(request, { status: 'ok', mensagem: 'Senha master alterada com sucesso.', token: tokenNovo });
       }
 
       if (path === '/master/conta/email' && request.method === 'PUT') {
@@ -3282,7 +3443,7 @@ export default {
         status: 200,
         headers: {
           ...obterHeadersCors(request, doc.mime_type),
-          'Content-Disposition': `inline; filename="${doc.nome_original}"`
+          'Content-Disposition': contentDispositionInline(doc.nome_original, doc.mime_type)
         }
       });
     }
@@ -3301,9 +3462,12 @@ export default {
 
     return responderJson(request, { erro: 'Rota não encontrada.' }, 404);
     } catch (erro) {
+      // Detalhes técnicos (SQL, stack) ficam só nos logs do Worker; o usuário recebe uma mensagem genérica
+      const codigo = crypto.randomUUID().slice(0, 8);
+      console.error(`[erro ${codigo}]`, request.method, new URL(request.url).pathname, erro?.stack || erro);
       return responderJson(
         request,
-        { erro: erro?.message || 'Erro interno no servidor.' },
+        { erro: `Erro interno no servidor. Tente novamente; se persistir, informe ao suporte o código ${codigo}.`, codigo },
         500
       );
     }

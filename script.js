@@ -32,8 +32,9 @@ window.db = {
   funcionarios: [],             // CLT (somente Administração)
   pagamentosFuncionarios: [],
   pacientes: [],
-  aprovacoes: { atendimentos: [], saidas: [], pacientes: [], edicoes: [] },
+  aprovacoes: { atendimentos: [], saidas: [], pacientes: [], edicoes: [], exclusoes: [] },
   edicoesPendentes: new Set(), // ids de lançamentos com edição aguardando a Administração
+  exclusoesPendentes: new Set(), // ids de lançamentos com exclusão aguardando a Administração
   masterClinicas: []
 };
 
@@ -167,7 +168,8 @@ async function carregarDadosDaNuvem() {
         atendimentos: resAprov.atendimentos || [],
         saidas: resAprov.saidas || [],
         pacientes: resAprov.pacientes || [],
-        edicoes: resAprov.edicoes || []
+        edicoes: resAprov.edicoes || [],
+        exclusoes: resAprov.exclusoes || []
       };
     }
 
@@ -220,6 +222,7 @@ async function carregarDadosDaNuvem() {
     };
 
     window.db.edicoesPendentes = new Set(res.edicoes_pendentes || []);
+    window.db.exclusoesPendentes = new Set(res.exclusoes_pendentes || []);
 
     window.db.atendimentos = (res.atendimentos || []).map((a) => ({
       id: a.id,
@@ -1452,15 +1455,17 @@ function renderizarMapa() {
       somaComissoes += comissaoLinha;
       const idSeguro = window.escapeHTML(atend.id);
       const edicaoPendente = window.db.edicoesPendentes?.has(atend.id);
+      const exclusaoPendente = window.db.exclusoesPendentes?.has(atend.id);
+      const ehRecepcao = window.sessaoAtual?.perfil === 'Recepção';
       const colunaAcao = modoLeitura
         ? ''
         : `<td class="col-acoes"><div class="acoes-mapa">
-            ${podeEditar ? `<button type="button" class="btn-edit-sm" onclick="editarAtendimento('${idSeguro}')" ${edicaoPendente && window.sessaoAtual?.perfil === 'Recepção' ? 'disabled title="Já existe uma edição aguardando aprovação"' : ''}>Editar</button>` : ''}
-            <button type="button" class="btn-danger-sm" onclick="excluirAtendimento('${idSeguro}')">Excluir</button>
+            ${podeEditar ? `<button type="button" class="btn-edit-sm" onclick="editarAtendimento('${idSeguro}')" ${(edicaoPendente || exclusaoPendente) && ehRecepcao ? 'disabled title="Já existe um pedido aguardando aprovação"' : ''}>Editar</button>` : ''}
+            <button type="button" class="btn-danger-sm" onclick="excluirAtendimento('${idSeguro}')" ${exclusaoPendente && ehRecepcao ? 'disabled title="A exclusão já aguarda aprovação"' : ''}>Excluir</button>
           </div></td>`;
       return `
       <tr class="${editandoId === atend.id ? 'linha-editando' : ''}">
-        <td><strong>${window.escapeHTML(atend.paciente)}</strong>${edicaoPendente && !modoLeitura ? '<br><span class="status-tag pendente">Edição aguardando aprovação</span>' : ''}${!modoLeitura && window.PacienteUtils?.isCadastroPendente((window.db.pacientes || []).find((p) => p.id === atend.pacienteId)) ? '<br>' + window.PacienteUtils.tagPendente() : ''}</td>
+        <td><strong>${window.escapeHTML(atend.paciente)}</strong>${edicaoPendente && !modoLeitura ? '<br><span class="status-tag pendente">Edição aguardando aprovação</span>' : ''}${exclusaoPendente && !modoLeitura ? '<br><span class="status-tag pendente">Exclusão aguardando aprovação</span>' : ''}${!modoLeitura && window.PacienteUtils?.isCadastroPendente((window.db.pacientes || []).find((p) => p.id === atend.pacienteId)) ? '<br>' + window.PacienteUtils.tagPendente() : ''}</td>
         <td>${window.escapeHTML(atend.procedimento)}<br><small class="hint">${window.escapeHTML(atend.espNome)}</small></td>
         <td>${window.escapeHTML(atend.formaNome)}<br><small class="hint">Taxa: ${Number(atend.taxaAplicada) || 0}%</small></td>
         <td>${window.fmtBRL(atend.valorPago)}</td>
@@ -1648,6 +1653,20 @@ async function salvarEdicaoAtendimento(atendimentoId, payload) {
 
 window.excluirAtendimento = async function (atendimentoId) {
   if (window.sessaoAtual?.perfil === 'Profissional') return;
+  // Recepção: a exclusão precisa da aprovação da Administração (como a edição)
+  if (window.sessaoAtual?.perfil === 'Recepção') {
+    const motivo = (prompt('A exclusão será enviada para aprovação da Administração.\n\nInforme o motivo:') || '').trim();
+    if (!motivo) return;
+    try {
+      await DopinAPI.excluirAtendimento(atendimentoId, motivo);
+      window.db.exclusoesPendentes.add(atendimentoId);
+      renderizarTudo();
+      alert('Pedido de exclusão enviado. O lançamento continua no Mapa até a Administração aprovar.');
+    } catch (err) {
+      alert(`Erro ao pedir a exclusão: ${err.message}`);
+    }
+    return;
+  }
   if (!confirm('Deseja excluir este atendimento da nuvem?')) return;
   try {
     await DopinAPI.excluirAtendimento(atendimentoId);
@@ -1703,7 +1722,30 @@ function renderizarAprovacoes() {
   const saidasPend = window.db.aprovacoes?.saidas || [];
   const pacPend = window.db.aprovacoes?.pacientes || [];
   const edicoesPend = window.db.aprovacoes?.edicoes || [];
-  const total = atendPend.length + saidasPend.length + pacPend.length + edicoesPend.length;
+  const exclusoesPend = window.db.aprovacoes?.exclusoes || [];
+  const total = atendPend.length + saidasPend.length + pacPend.length + edicoesPend.length + exclusoesPend.length;
+
+  const tbodyExc = document.getElementById('listaAprovExclusaoBody');
+  if (tbodyExc) {
+    tbodyExc.innerHTML = exclusoesPend.length
+      ? exclusoesPend.map((ex) => {
+          let a = {};
+          try { a = JSON.parse(ex.dados_anteriores_json || '{}'); } catch { /* ignora */ }
+          return `
+          <tr>
+            <td><strong>${window.escapeHTML(a.paciente_nome || '-')}</strong><br><small class="hint">${window.escapeHTML(String(ex.atendimento_data || '').split('-').reverse().join('/'))}</small></td>
+            <td>${window.escapeHTML(a.procedimento || '-')}<br><small class="hint">${window.escapeHTML(a.forma_pagamento_nome || '')}</small></td>
+            <td><strong>${window.fmtBRL(a.valor_pago)}</strong></td>
+            <td>${window.escapeHTML(ex.solicitado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(ex.criado_em || '')}</small></td>
+            <td>${window.escapeHTML(ex.motivo || '-')}</td>
+            <td class="item-actions">
+              <button type="button" class="btn-success-sm" onclick="decidirAprovacao('exclusao','${window.escapeHTML(ex.id)}','aprovado')">Aprovar</button>
+              <button type="button" class="btn-danger-sm" onclick="decidirAprovacao('exclusao','${window.escapeHTML(ex.id)}','rejeitado')">Rejeitar</button>
+            </td>
+          </tr>`;
+        }).join('')
+      : '<tr><td colspan="6">Nenhuma exclusão de lançamento aguardando aprovação.</td></tr>';
+  }
 
   const tbodyEdic = document.getElementById('listaAprovEdicaoBody');
   if (tbodyEdic) {
@@ -1814,7 +1856,7 @@ function renderizarAprovacoes() {
 
 window.decidirAprovacao = async function (tipo, id, decisao) {
   const verbo = decisao === 'aprovado' ? 'aprovar' : 'rejeitar';
-  const alvo = { atendimento: 'este lançamento retroativo', saida: 'esta saída retroativa', paciente: 'esta exclusão de paciente', edicao: 'esta edição de lançamento' }[tipo] || 'esta solicitação';
+  const alvo = { atendimento: 'este lançamento retroativo', saida: 'esta saída retroativa', paciente: 'esta exclusão de paciente', edicao: 'esta edição de lançamento', exclusao: 'esta exclusão de lançamento' }[tipo] || 'esta solicitação';
   if (!confirm(`Deseja realmente ${verbo} ${alvo}?`)) return;
   try {
     await DopinAPI.decidirAprovacao(tipo, id, decisao);

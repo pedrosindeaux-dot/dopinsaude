@@ -142,7 +142,10 @@ const DopinAPI = {
 
   // Atendimentos, Saídas e Aprovações Retroativas
   criarAtendimento(payload) { return this.request('/atendimentos', { method: 'POST', body: payload }); },
-  excluirAtendimento(id) { return this.request(`/atendimentos/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+  // Admin: exclui direto | Recepção: envia o motivo e cria pedido para a Administração (retorna { modo: 'pendente' })
+  excluirAtendimento(id, motivo) {
+    return this.request(`/atendimentos/${encodeURIComponent(id)}`, { method: 'DELETE', body: motivo ? { motivo } : null });
+  },
   // Admin: aplica direto | Recepção: cria solicitação (retorna { modo: 'pendente' })
   atualizarAtendimento(id, payload) {
     return this.request(`/atendimentos/${encodeURIComponent(id)}`, { method: 'PUT', body: payload });

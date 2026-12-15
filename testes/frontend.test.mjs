@@ -30,3 +30,13 @@ test('ids do index.html não se repetem', () => {
   const repetidos = ids.filter((id, i) => ids.indexOf(id) !== i);
   assert.deepEqual(repetidos, []);
 });
+
+test('planilha .csv: separador ";", acentos (BOM), aspas e proteção contra fórmula', async () => {
+  const vm = await import('node:vm');
+  const window = { };
+  const contexto = vm.createContext({ window, document: { readyState: 'complete', getElementById: () => null }, setTimeout });
+  vm.runInContext(ler('exportar.js'), contexto);
+  const csv = window.ExportarModule.montarCSV(['Nome', 'Obs'], [['José; Silva', '=SOMA(A1)'], ['Ana "Bia"', '-12,50']]);
+  assert.ok(csv.startsWith('﻿'));
+  assert.equal(csv.slice(1), 'Nome;Obs\r\n"José; Silva";\'=SOMA(A1)\r\n"Ana ""Bia""";-12,50');
+});

@@ -3398,6 +3398,7 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
 }
 .periodo-form .form-group { min-width: 160px; }
 #formHistorico { margin-bottom: 8px; }
+.exportar-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .tabela-historico td { vertical-align: top; }
 .tabela-historico .hist-detalhes { font-size: 0.84rem; max-width: 520px; }
 .periodo-atalhos { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

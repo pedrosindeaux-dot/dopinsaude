@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261215x" />
+  <link rel="stylesheet" href="style.css?v=20261215y" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -1784,6 +1784,31 @@
           </div>
         </div>
 
+        <!-- Exportar dados em planilha (.csv) -->
+        <div class="card" id="cardExportar">
+          <div class="card-header">
+            <h3><i data-lucide="file-spreadsheet"></i> Exportar dados em planilha</h3>
+            <span class="hint">Arquivos .csv que abrem no Excel, Google Planilhas e LibreOffice. Bom para ter uma cópia dos dados.</span>
+          </div>
+          <div class="periodo-form">
+            <div class="form-group">
+              <label for="expInicio">De</label>
+              <input type="date" id="expInicio" />
+            </div>
+            <div class="form-group">
+              <label for="expFim">Até</label>
+              <input type="date" id="expFim" />
+            </div>
+          </div>
+          <div class="exportar-botoes">
+            <button type="button" class="btn btn-outline" data-exportar="pacientes"><i data-lucide="users"></i> Pacientes (todos)</button>
+            <button type="button" class="btn btn-outline" data-exportar="agenda"><i data-lucide="calendar"></i> Agenda do período</button>
+            <button type="button" class="btn btn-outline" data-exportar="atendimentos"><i data-lucide="receipt"></i> Atendimentos do período</button>
+            <button type="button" class="btn btn-outline" data-exportar="saidas"><i data-lucide="arrow-down-circle"></i> Saídas do período</button>
+          </div>
+          <p id="expAviso" class="hint" aria-live="polite"></p>
+        </div>
+
         <!-- Histórico de alterações (registro de auditoria do servidor) -->
         <div class="card" id="cardHistorico">
           <div class="card-header">
@@ -2455,7 +2480,8 @@
   <script src="prontuario.js?v=20261215v"></script>
   <script src="agenda.js?v=20261215q"></script>
   <script src="financeiro.js?v=20261201c"></script>
-  <script src="historico.js?v=20261215a"></script>
+  <script src="historico.js?v=20261215b"></script>
+  <script src="exportar.js?v=20261215a"></script>
   <script src="master-conta.js?v=20261215a"></script>
   <script src="master-precos.js?v=20261201c"></script>
   <script src="master-excluir.js?v=20261201c"></script>

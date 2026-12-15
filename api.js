@@ -28,6 +28,18 @@ const DopinAPI = {
     const ehConsulta = method === 'GET';
     const offline = window.DopinOffline;
 
+    // Alteração que pode ser feita sem internet (agenda, pacientes, prontuário, lançamentos)
+    const enfileiravel = !ehConsulta && !isFormData && offline && offline.podeEnfileirar(method, rota);
+    if (enfileiravel) {
+      // Registro novo já leva o id definitivo: se a resposta se perder no caminho,
+      // o reenvio não cria duplicado
+      if (method === 'POST' && body && !body.id) body = { ...body, id: offline.novoId() };
+      await offline.carregarFila();
+      if (offline.pendentes().length && navigator.onLine) await offline.enviarPendentes();
+      // Sem internet, ou ainda há alterações anteriores na fila: entra na fila para manter a ordem
+      if (!navigator.onLine || offline.pendentes().length) return this.guardarSemInternet(method, rota, body);
+    }
+
     let resp;
     try {
       // Consulta sem resposta em 15 s (internet ruim) usa a cópia guardada neste computador
@@ -44,15 +56,18 @@ const DopinAPI = {
         if (timer) clearTimeout(timer);
       }
     } catch (errRede) {
+      if (enfileiravel) return this.guardarSemInternet(method, rota, body);
       if (ehConsulta && offline) {
         const guardado = await offline.ler(rota);
         if (guardado) {
           offline.registrarUsoDoCache(guardado.salvoEm);
-          return guardado.dados;
+          return offline.aplicarPendentes(rota, guardado.dados);
         }
+        const vazia = offline.respostaVaziaPara(rota);
+        if (vazia) return offline.aplicarPendentes(rota, vazia);
       }
       const erro = new Error(ehConsulta
-        ? 'Sem conexão com a internet e estes dados ainda não foram abertos neste computador.'
+        ? 'Sem internet: estes dados ainda não foram guardados neste computador. Eles ficam disponíveis sem internet depois de abertos uma vez com conexão.'
         : 'Sem conexão com a internet. A alteração não foi salva.');
       erro.semRede = true;
       erro.original = errRede;
@@ -66,8 +81,23 @@ const DopinAPI = {
       erro.dados = dados;        // ex.: { erro, paciente_id }
       throw erro;
     }
-    if (ehConsulta && offline) offline.salvar(rota, dados);
+    if (ehConsulta && offline) {
+      offline.salvar(rota, dados);
+      return offline.aplicarPendentes(rota, dados);
+    }
     return dados;
+  },
+
+  // Guarda a alteração neste computador para enviar quando a internet voltar
+  async guardarSemInternet(method, rota, body) {
+    const offline = window.DopinOffline;
+    const conflito = await offline.conflitoAgendaLocal(method, rota, body);
+    if (conflito) {
+      const erro = new Error(conflito);
+      erro.status = 409;
+      throw erro;
+    }
+    return offline.enfileirar(method, rota, body);
   },
 
   // Super Admin (Master)

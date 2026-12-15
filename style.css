@@ -3985,3 +3985,54 @@ body.modo-consultorio:not(.visao-prontuarios) #cardListaPacientes { display: non
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 14px;
 }
+
+
+/* ==================== MODO OFFLINE ==================== */
+#statusConexao { cursor: pointer; }
+.status-pendencias {
+  margin-left: 4px;
+  padding: 1px 8px;
+  border-radius: 12px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.status-pendencias.falha { background: var(--danger-bg); color: var(--danger); }
+.dopin-aviso-offline {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 20px);
+  max-width: min(92vw, 520px);
+  padding: 12px 18px;
+  border-radius: var(--radius);
+  background: var(--petrol-800);
+  color: var(--white);
+  font-size: 0.9rem;
+  font-weight: 500;
+  box-shadow: 0 10px 30px rgba(4, 27, 42, 0.3);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 3000;
+}
+.dopin-aviso-offline.visivel { opacity: 1; transform: translate(-50%, 0); }
+.dopin-aviso-offline.alerta { background: var(--danger); }
+.dopin-offline-situacao { color: var(--text-muted); margin-bottom: 12px; }
+#dopinPainelOffline h4 { margin: 14px 0 8px; color: var(--petrol-800); font-size: 0.95rem; }
+.dopin-offline-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 45vh; overflow-y: auto; }
+.dopin-offline-lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-page);
+}
+.dopin-offline-lista li.falha { border-color: var(--danger-bg); background: #fff7f7; }
+.dopin-offline-lista li div { display: flex; flex-direction: column; gap: 2px; }
+.dopin-offline-lista small { color: var(--text-muted); }
+.dopin-offline-lista li.falha small { color: var(--danger); }

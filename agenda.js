@@ -646,5 +646,13 @@
     if (g) g.innerHTML = '';
   }
 
+  // Alterações feitas sem internet foram enviadas: busca de novo os meses já abertos
+  window.addEventListener('dopin:sincronizado', async () => {
+    const meses = [...cacheMes.keys()];
+    if (!meses.length) return;
+    await Promise.all(meses.map((ym) => carregarMes(ym, true).catch(() => null)));
+    if (abaAtiva()) desenhar();
+  });
+
   window.AgendaModule = { init, aoAtivar, limpar, corEspecialidade };
 })();

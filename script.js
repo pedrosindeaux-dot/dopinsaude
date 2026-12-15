@@ -282,6 +282,7 @@ async function carregarDadosDaNuvem() {
       atualizarStatusNuvem('offline', `Offline · ${window.DopinOffline.textoDadosDe()}`);
     } else {
       atualizarStatusNuvem('online', 'Nuvem OK');
+      if (window.DopinOffline?.pendentes().length) window.DopinOffline.enviarPendentes();
       window.DopinOffline?.prepararUsoOffline();
     }
   } catch (err) {
@@ -672,7 +673,11 @@ function configurarLogin() {
     }
   });
 
-  document.getElementById('btnSair').addEventListener('click', encerrarSessao);
+  document.getElementById('btnSair').addEventListener('click', () => {
+    const n = window.DopinOffline?.pendentes().length || 0;
+    if (n && !confirm(`Há ${n} alteração(ões) feitas sem internet que ainda não foram enviadas.\n\nElas continuam guardadas neste computador e serão enviadas quando este mesmo usuário entrar de novo com internet.\n\nSair mesmo assim?`)) return;
+    encerrarSessao();
+  });
 }
 
 async function verificarSessaoSalva() {
@@ -915,6 +920,30 @@ function configurarConexao() {
     if (sessao && sessao.perfil !== 'SuperAdmin' && window.DopinOffline?.estado.usouCache) carregarDadosDaNuvem();
   });
   window.addEventListener('offline', atualizarRede);
+
+  // Selo de conexão: mostra quantas alterações feitas sem internet esperam envio; clique abre a lista
+  const badge = document.getElementById('statusConexao');
+  const abrirPainelOffline = () => { if (window.sessaoAtual) window.DopinOffline?.abrirPainel(); };
+  badge?.addEventListener('click', abrirPainelOffline);
+  badge?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPainelOffline(); } });
+  const atualizarPendencias = () => {
+    const el = document.getElementById('statusPendencias');
+    const off = window.DopinOffline;
+    if (!el || !off) return;
+    const n = off.pendentes().length;
+    const f = off.falhas().length;
+    el.classList.toggle('hidden', !n && !f);
+    el.classList.toggle('falha', f > 0);
+    el.textContent = f ? `${f} não enviada${f > 1 ? 's' : ''}` : `${n} aguardando envio`;
+  };
+  window.DopinOffline?.aoMudar(atualizarPendencias);
+  atualizarPendencias();
+
+  // Alterações feitas sem internet chegaram à nuvem: recarrega os dados da tela
+  window.addEventListener('dopin:sincronizado', () => {
+    const sessao = window.sessaoAtual;
+    if (sessao && sessao.perfil !== 'SuperAdmin') carregarDadosDaNuvem();
+  });
   document.getElementById('btnSincronizar').addEventListener('click', async () => {
     if (!window.sessaoAtual) return;
     await comTransicao(() => (window.sessaoAtual.perfil === 'SuperAdmin' ? carregarDadosMaster() : carregarDadosDaNuvem()));

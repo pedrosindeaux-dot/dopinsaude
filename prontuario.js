@@ -1420,6 +1420,11 @@
     }
   }
 
+  // Alterações feitas sem internet foram enviadas: atualiza o prontuário aberto
+  window.addEventListener('dopin:sincronizado', () => {
+    if (pacienteAtualId) carregarDadosProntuario(pacienteAtualId);
+  });
+
   window.ProntuarioModule = {
     init,
     renderizarListaPacientes,

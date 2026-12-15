@@ -105,9 +105,12 @@
     } catch { /* ignora */ }
   }
 
+  const modoConsultorio = () => document.body.classList.contains('modo-consultorio');
+
   function profsExibidos() {
     const lista = profissionais();
-    if (isProfissional()) return lista;
+    // No consultório o filtro "Visualizar profissional" não aparece: mostra todos.
+    if (isProfissional() || modoConsultorio()) return lista;
     carregarFiltro();
     return lista.filter((d) => profsVisiveis.has(d.id));
   }
@@ -152,7 +155,7 @@
     if (!abaAtiva()) return;
     const prof = isProfissional();
     document.getElementById('btnNovoAgendamento')?.classList.toggle('hidden', !podeAgendar());
-    document.getElementById('agFiltroProfBox')?.classList.toggle('hidden', prof);
+    document.getElementById('agFiltroProfBox')?.classList.toggle('hidden', prof || modoConsultorio());
     document.querySelector('#tab-agenda .agenda-titulo').textContent = prof ? 'MINHA AGENDA' : 'AGENDA';
     document.getElementById('agDataTitulo').textContent = fmtDataLonga(dataSel);
     desenharMiniCalendario();

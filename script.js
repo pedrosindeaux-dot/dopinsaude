@@ -2246,15 +2246,11 @@ function renderizarDemonstrativoMensal(anoSelecionado) {
   const ultimoDia = new Date(Number(anoSelecionado), Number(mes), 0).getDate();
   const dataFech = `${String(ultimoDia).padStart(2, '0')}/${mes}/${anoSelecionado}`;
 
-  const clinica = window.db.config.clinica || {};
-  const logoHtml = window.clinicLogoDataUrl ? `<img src="${window.clinicLogoDataUrl}" class="demo-clinic-logo" alt="Logo" />` : '';
-  const detalhes = [
-    clinica.razaoSocial ? `Razão Social: ${window.escapeHTML(clinica.razaoSocial)}` : '',
-    clinica.cnpj ? `CNPJ/CPF: ${window.escapeHTML(clinica.cnpj)}` : '',
-    clinica.cro ? `CRO: ${window.escapeHTML(clinica.cro)}` : '',
-    clinica.telefone ? `Tel: ${window.escapeHTML(clinica.telefone)}` : '',
-    clinica.endereco ? `End.: ${window.escapeHTML(clinica.endereco)}` : ''
-  ].filter(Boolean).join(' • ');
+  // Mesmo cabeçalho dos documentos emitidos: logo grande à esquerda, nome, CRO, detalhes e contato
+  const cab = window.DocumentosModule?.dadosCabecalhoPadrao?.() || {};
+  const L = window.PdfDocumentos?.linhasCabecalho?.(cab) || { nome: cab.clinicaNome || 'DôPin Saúde' };
+  const logoHtml = cab.logoDataUrl ? `<img src="${cab.logoDataUrl}" class="demo-clinic-logo" alt="Logo" />` : '';
+  const esc = window.escapeHTML;
 
   const aMes = window.db.atendimentos.filter((a) => String(a.data || '').startsWith(prefixo));
   const sMes = window.db.saidas.filter((s) => String(s.data || '').startsWith(prefixo));
@@ -2283,8 +2279,11 @@ function renderizarDemonstrativoMensal(anoSelecionado) {
       <div class="demo-header-brand">
         ${logoHtml}
         <div>
-          <h4>${window.escapeHTML(clinica.nome || 'DôPin Saúde — Clínica Odontológica')}</h4>
-          <p>${detalhes || 'Configure os dados institucionais da clínica na aba Configurações.'}</p>
+          <h4>${esc(L.nome)}</h4>
+          ${L.cro ? `<p class="demo-cro">${esc(L.cro)}</p>` : ''}
+          ${L.detalhe ? `<p>${esc(L.detalhe)}</p>` : ''}
+          ${L.contato ? `<p class="demo-contato">${esc(L.contato)}</p>` : ''}
+          ${!L.cro && !L.detalhe && !L.contato ? '<p>Configure os dados institucionais da clínica na aba Configurações.</p>' : ''}
         </div>
       </div>
       <div class="demo-meta-box">

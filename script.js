@@ -320,7 +320,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   configurarLogin();
-  configurarCadastroClinica();
   configurarNavegacao();
   configurarModalSenha();
   configurarSeletorPacienteMapa();
@@ -514,63 +513,6 @@ async function obterPacienteProvisorioMapa() {
     }
     throw err;
   }
-}
-
-// ==================== CADASTRO DE NOVA CLÍNICA (SAAS) ====================
-function configurarCadastroClinica() {
-  const modal = document.getElementById('modalCadastroClinica');
-  const btnAbrir = document.getElementById('btnAbrirCadastroClinica');
-  const btnCancelar = document.getElementById('btnCancelarCadastroClinica');
-  const form = document.getElementById('formCadastroClinica');
-  const erroEl = document.getElementById('cadClinicaErro');
-
-  if (!modal || !btnAbrir || !form) return;
-
-  btnAbrir.addEventListener('click', () => {
-    erroEl.classList.add('hidden');
-    modal.classList.remove('hidden');
-  });
-
-  btnCancelar.addEventListener('click', () => modal.classList.add('hidden'));
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    erroEl.classList.add('hidden');
-    const btn = document.getElementById('btnConfirmarCadastroClinica');
-    btn.disabled = true;
-    btn.textContent = 'Criando...';
-
-    try {
-      const nomeClinica = document.getElementById('cadClinicaNome').value.trim();
-      const email = document.getElementById('cadClinicaEmail').value.trim();
-      const nomeAdmin = document.getElementById('cadAdminNome').value.trim();
-      const usuario = document.getElementById('cadAdminUsuario').value.trim().toLowerCase();
-      const senha = document.getElementById('cadAdminSenha').value.trim();
-
-      const res = await DopinAPI.registrarClinica({
-        nome_clinica: nomeClinica,
-        email,
-        nome_admin: nomeAdmin,
-        usuario,
-        senha
-      });
-
-      DopinAPI.setToken(res.token, true);
-      modal.classList.add('hidden');
-      form.reset();
-
-      await iniciarSessao(
-        { usuario: nomeAdmin, loginUsuario: usuario, perfil: 'Administração', dentistaId: null },
-        true
-      );
-    } catch (err) {
-      erroEl.textContent = err.message || 'Erro ao criar clínica.';
-      erroEl.classList.remove('hidden');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Criar Clínica';
-    }
-  });
 }
 
 // ==================== AUTENTICAÇÃO & PERFIS ====================

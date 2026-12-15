@@ -74,20 +74,6 @@ body {
   text-decoration: none;
 }
 
-.login-logo-badge {
-  background: var(--petrol-800);
-  border: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  box-shadow: 0 2px 6px rgba(6, 40, 61, 0.18);
-}
-
-.login-subtitle {
-  color: #94a3b8;
-  font-size: 0.72rem;
-}
-
 .status-pill-light {
   display: inline-flex;
   align-items: center;
@@ -246,11 +232,6 @@ body {
 .feat-check.turquoise {
   background: rgba(20, 184, 166, 0.28);
   color: var(--turquoise-500);
-}
-
-.feat-check.cyan {
-  background: rgba(34, 211, 238, 0.22);
-  color: var(--cyan-400);
 }
 
 .login-form-side {
@@ -477,13 +458,6 @@ body {
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.2px;
-}
-
-.brand .subtitle {
-  display: block;
-  font-size: 0.78rem;
-  color: #94a3b8;
-  margin-top: 2px;
 }
 
 .header-controls {
@@ -958,13 +932,6 @@ tfoot tr.row-total td {
   font-weight: 700;
   color: var(--petrol-800);
   border-top: 2px solid var(--petrol-800);
-}
-
-tfoot tr.row-media td {
-  background: var(--turquoise-50);
-  font-weight: 600;
-  color: var(--petrol-700);
-  font-size: 0.84rem;
 }
 
 .summary-pill {
@@ -1814,10 +1781,6 @@ td {
   .login-topbar-inner {
     padding: 0 14px;
     height: 58px;
-  }
-
-  .login-subtitle {
-    display: none;
   }
 
   .status-pill-light {
@@ -3379,8 +3342,6 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
 .dopin-logo--escuro .dopin-logo__acento { stroke: #5FD6C9; }
 .dopin-logo--escuro .dopin-logo__sub { color: #5FD6C9; }
 
-.dopin-logo--grande { font-size: 64px; }
-
 /* Ícone do "ô" no quadradinho do cabeçalho */
 #headerLogoBadge svg { max-width: none; }
 #headerLogoBadge { background: #0F2747; border-color: rgba(95, 214, 201, 0.35); }
@@ -3825,12 +3786,6 @@ body.modo-consultorio #tabelaMapa td:nth-child(10) { display: none; }
 body:not(.modo-consultorio) .so-consultorio { display: none !important; }
 
 /* Perfil profissional (Configurações) */
-.perfil-prof-logo {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
 .logo-padrao-dopin {
   display: inline-flex;
   align-items: center;

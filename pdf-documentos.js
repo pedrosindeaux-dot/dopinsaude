@@ -220,42 +220,102 @@
     return { bytes, w, h };
   }
 
-  // ---------- Blocos comuns ----------
-  function cabecalho(doc, pi, x, y, w, cab, escala) {
-    const altLogo = 46 * escala;
-    let xTexto = x;
-    if (doc.imagem) {
-      const prop = doc.imagem.w / doc.imagem.h;
-      let lw = altLogo * prop, lh = altLogo;
-      if (lw > 112 * escala) { lw = 112 * escala; lh = lw / prop; }
-      imagem(doc, pi, x, y + (altLogo - lh) / 2, lw, lh);
-      xTexto = x + lw + 12 * escala;
-    }
-    const wTexto = x + w - xTexto;
-    let cy = y;
-    const tNome = 15 * escala;
-    for (const l of quebrar(cab.clinicaNome || 'DôPin Saúde', tNome, wTexto, true)) {
-      cy += tNome * 1.2;
-      desenharLinhaRuns(doc, pi, xTexto, cy - tNome * 0.2, l, tNome, COR.petroleo);
-    }
-    const info = [
-      cab.subtitulo || '',
-      cab.clinicaRazao || '',
-      cab.clinicaCnpj ? `CNPJ/CPF: ${cab.clinicaCnpj}` : '',
-      cab.clinicaCro ? (cab.croSemRotulo ? cab.clinicaCro : `CRO: ${cab.clinicaCro}`) : '',
-      cab.clinicaTelefone ? `Tel: ${cab.clinicaTelefone}` : '',
-      cab.clinicaEndereco || ''
-    ].filter(Boolean).join(' • ');
-    const tInfo = 8.5 * escala;
-    if (info) {
-      cy += 3 * escala;
-      for (const l of quebrar(info, tInfo, wTexto)) {
-        cy += tInfo * 1.35;
-        desenharLinhaRuns(doc, pi, xTexto, cy - tInfo * 0.2, l, tInfo, COR.cinza);
+  // Corta as margens brancas/transparentes da logo, para ela aparecer grande no cabeçalho
+  async function recortarMargensLogo(dataUrl) {
+    if (!dataUrl || !String(dataUrl).startsWith('data:image/')) return dataUrl;
+    const img = await new Promise((res) => {
+      const im = new Image();
+      im.onload = () => res(im);
+      im.onerror = () => res(null);
+      im.src = dataUrl;
+    });
+    if (!img || !img.naturalWidth) return dataUrl;
+    const escala = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const W = Math.max(1, Math.round(img.naturalWidth * escala));
+    const H = Math.max(1, Math.round(img.naturalHeight * escala));
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, W, H);
+    let px;
+    try { px = ctx.getImageData(0, 0, W, H).data; } catch { return dataUrl; }
+    const vazio = (i) => px[i + 3] < 16 || (px[i] > 235 && px[i + 1] > 235 && px[i + 2] > 235);
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (vazio((y * W + x) * 4)) continue;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
       }
     }
-    const fim = Math.max(y + (doc.imagem ? altLogo : 0), cy) + 10 * escala;
-    linha(doc, pi, x, fim, x + w, fim, 1.6 * escala, COR.petroleo);
+    if (x1 < 0) return dataUrl; // imagem toda branca
+    const folga = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02);
+    x0 = Math.max(0, x0 - folga); y0 = Math.max(0, y0 - folga);
+    x1 = Math.min(W - 1, x1 + folga); y1 = Math.min(H - 1, y1 + folga);
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    if (w >= W * 0.97 && h >= H * 0.97) return dataUrl; // já não tem margem
+    const out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    out.getContext('2d').drawImage(cv, x0, y0, w, h, 0, 0, w, h);
+    return out.toDataURL('image/png');
+  }
+
+  // ---------- Blocos comuns ----------
+  // Linhas do cabeçalho (compartilhadas com a visualização HTML em documentos.js)
+  function linhasCabecalho(cab = {}) {
+    const cro = cab.clinicaCro ? (cab.croSemRotulo ? cab.clinicaCro : `CRO: ${cab.clinicaCro}`) : '';
+    const detalhe = [
+      cab.subtitulo || '',
+      cab.clinicaRazao || '',
+      cab.clinicaCnpj ? `CNPJ/CPF: ${cab.clinicaCnpj}` : ''
+    ].filter(Boolean).join(' • ');
+    const contato = [
+      cab.clinicaEndereco || '',
+      cab.clinicaTelefone ? `Tel/WhatsApp: ${cab.clinicaTelefone}` : ''
+    ].filter(Boolean).join(' | ');
+    return { nome: cab.clinicaNome || 'DôPin Saúde', cro, detalhe, contato };
+  }
+
+  // Logo grande à esquerda; à direita o nome em destaque, CRO, especialidade e contato
+  function cabecalho(doc, pi, x, y, w, cab, escala) {
+    const L = linhasCabecalho(cab);
+    const altLogoMax = 82 * escala;
+    let lw = 0, lh = 0, xTexto = x;
+    if (doc.imagem) {
+      const prop = doc.imagem.w / doc.imagem.h;
+      lh = altLogoMax; lw = lh * prop;
+      const lwMax = Math.min(175 * escala, w * 0.4);
+      if (lw > lwMax) { lw = lwMax; lh = lw / prop; }
+      xTexto = x + lw + 22 * escala;
+    }
+    const wTexto = x + w - xTexto;
+
+    // Monta os blocos de texto para medir a altura antes de desenhar (centraliza com a logo)
+    const blocos = [];
+    const add = (str, tam, negrito, c, espAntes = 0) => {
+      if (!str) return;
+      blocos.push({ linhas: quebrar(str, tam, wTexto, negrito), tam, negrito, c, espAntes });
+    };
+    add(L.nome, 17 * escala, true, COR.petroleo);
+    add(L.cro, 10 * escala, true, COR.turquesa, 3 * escala);
+    add(L.detalhe, 9.5 * escala, false, COR.cinza, 2 * escala);
+    add(L.contato, 8.5 * escala, false, COR.cinza, 2 * escala);
+    const altTexto = blocos.reduce((s, b) => s + b.espAntes + b.linhas.length * b.tam * 1.3, 0);
+
+    const altCab = Math.max(lh, altTexto);
+    if (doc.imagem) imagem(doc, pi, x, y + (altCab - lh) / 2, lw, lh);
+    let cy = y + (altCab - altTexto) / 2;
+    for (const b of blocos) {
+      cy += b.espAntes;
+      for (const l of b.linhas) {
+        cy += b.tam * 1.3;
+        desenharLinhaRuns(doc, pi, xTexto, cy - b.tam * 0.28, l, b.tam, b.c);
+      }
+    }
+    const fim = y + altCab + 12 * escala;
+    linha(doc, pi, x, fim, x + w, fim, 1.2 * escala, COR.petroleo);
     return fim;
   }
 
@@ -610,5 +670,5 @@
     return serializar(doc);
   }
 
-  window.PdfDocumentos = { gerar };
+  window.PdfDocumentos = { gerar, linhasCabecalho, recortarMargensLogo };
 })();

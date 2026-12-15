@@ -2593,11 +2593,15 @@ body.doc-preview-aberto {
 /* Folha do documento (mesma aparência do antigo pop-up, escopada) */
 .doc-print-root { color: #0f172a; font-family: 'Segoe UI', Arial, sans-serif; }
 .doc-print-root .page-sheet { background: #fff; max-width: 780px; margin: 0 auto 24px; padding: 32px; border: 1px solid #cbd5e1; border-radius: 8px; }
-.doc-print-root .doc-head { border-bottom: 2px solid #06283d; padding-bottom: 14px; margin-bottom: 18px; }
-.doc-print-root .doc-brand { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.doc-print-root .doc-brand img { max-width: 100%; }
-.doc-print-root .doc-brand h2 { margin: 0; color: #06283d; font-size: 1.25rem; }
-.doc-print-root .doc-brand p { margin: 4px 0 0; color: #475569; font-size: 0.82rem; }
+.doc-print-root .doc-head { border-bottom: 1.5px solid #06283d; padding-bottom: 14px; margin-bottom: 18px; }
+.doc-print-root .doc-brand { display: flex; align-items: center; gap: 28px; }
+.doc-print-root .doc-logo { flex: 0 0 auto; max-height: 120px; max-width: 35%; object-fit: contain; }
+.doc-print-root .doc-brand-info { flex: 1; min-width: 0; }
+.doc-print-root .doc-brand h2 { margin: 0; color: #06283d; font-size: 1.45rem; font-weight: 700; line-height: 1.2; }
+.doc-print-root .doc-brand p { margin: 3px 0 0; color: #475569; }
+.doc-print-root .doc-brand .doc-cro { margin-top: 5px; color: #0d9488; font-weight: 700; font-size: 0.88rem; }
+.doc-print-root .doc-brand .doc-detalhe { font-size: 0.84rem; }
+.doc-print-root .doc-brand .doc-contato { font-size: 0.76rem; }
 .doc-print-root .doc-title-bar { text-align: center; margin: 18px 0; }
 .doc-print-root .doc-title-bar h3 { margin: 0; color: #06283d; letter-spacing: 0.5px; }
 .doc-print-root .via-badge { display: inline-block; margin-top: 6px; padding: 4px 12px; background: #f0fdfa; border: 1px solid #14b8a6; color: #0d9488; font-size: 0.78rem; font-weight: 700; border-radius: 999px; }
@@ -2612,7 +2616,9 @@ body.doc-preview-aberto {
 .doc-print-root .sig-line { border-top: 1px solid #334155; margin-bottom: 6px; padding: 0; color: inherit; }
 .doc-print-root .landscape-two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 1120px; margin: 0 auto; align-items: stretch; }
 .doc-print-root .landscape-two-cols .page-sheet { max-width: 100%; margin: 0; padding: 20px; font-size: 0.86rem; display: flex; flex-direction: column; justify-content: space-between; }
-.doc-print-root .landscape-two-cols .doc-brand h2 { font-size: 1.05rem; }
+.doc-print-root .landscape-two-cols .doc-brand h2 { font-size: 1.15rem; }
+.doc-print-root .landscape-two-cols .doc-brand { gap: 18px; }
+.doc-print-root .landscape-two-cols .doc-logo { max-height: 90px; }
 .doc-print-root .landscape-two-cols .doc-title-bar h3 { font-size: 0.98rem; }
 .doc-print-root .landscape-two-cols .doc-footer { margin-top: 28px; }
 
@@ -2651,7 +2657,9 @@ body.doc-preview-aberto {
   .doc-preview-scroll { padding: 10px; }
   .doc-print-root .page-sheet { padding: 18px 14px; margin-bottom: 14px; }
   .doc-print-root .landscape-two-cols { grid-template-columns: 1fr; }
-  .doc-print-root .doc-brand h2 { font-size: 1.05rem; }
+  .doc-print-root .doc-brand { gap: 14px; }
+  .doc-print-root .doc-logo { max-height: 76px; }
+  .doc-print-root .doc-brand h2 { font-size: 1.1rem; }
   .doc-print-root .doc-title-bar h3 { font-size: 0.98rem; }
   .doc-print-root .atestado-body { font-size: 0.95rem; margin: 18px 0 30px; text-align: left; }
   .doc-print-root .doc-footer { flex-direction: column; align-items: stretch; gap: 26px; margin-top: 32px; }

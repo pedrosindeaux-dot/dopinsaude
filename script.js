@@ -103,6 +103,15 @@ async function carregarLogoClinica() {
   } catch {
     window.clinicLogoDataUrl = null;
   }
+  // Versão sem as margens brancas, usada no cabeçalho dos documentos
+  window.clinicLogoDocDataUrl = null;
+  try {
+    if (window.clinicLogoDataUrl && window.PdfDocumentos?.recortarMargensLogo) {
+      window.clinicLogoDocDataUrl = await window.PdfDocumentos.recortarMargensLogo(window.clinicLogoDataUrl);
+    }
+  } catch {
+    window.clinicLogoDocDataUrl = null;
+  }
 }
 
 function aplicarLogoNaInterface() {
@@ -258,7 +267,7 @@ async function carregarDadosDaNuvem() {
     }));
 
     if (c.logo_r2_key) await carregarLogoClinica();
-    else { window.clinicLogoDataUrl = null; aplicarLogoNaInterface(); }
+    else { window.clinicLogoDataUrl = null; window.clinicLogoDocDataUrl = null; aplicarLogoNaInterface(); }
     if (window.MedicamentosModule) await window.MedicamentosModule.carregar();
 
     aplicarModalidade(modalidadeClinica);
@@ -857,6 +866,7 @@ function encerrarSessao() {
   window.ConsultorioModule?.limpar();
   if (document.getElementById('mEditId')?.value) sairModoEdicaoMapa();
   window.clinicLogoDataUrl = null;
+  window.clinicLogoDocDataUrl = null;
   aplicarModalidade('clinica');
   abasDesbloqueadas = { geral: false, config: false };
   DopinAPI.limparToken();

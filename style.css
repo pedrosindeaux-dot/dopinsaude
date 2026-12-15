@@ -3244,8 +3244,12 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
   .agenda-dia-nav { margin-left: 0; width: 100%; justify-content: space-between; }
   .agenda-dia-nav strong { flex: 1; text-align: center; font-size: 0.85rem; }
   /* ordem no celular: calendário → profissionais → GRADE → legenda */
-  .agenda-layout { display: flex; flex-direction: column; }
+  /* stretch: calendário, caixas e grade ocupam toda a largura da tela */
+  .agenda-layout { display: flex; flex-direction: column; align-items: stretch; }
   .agenda-lateral { display: contents; }
+  .mini-cal-dia { font-size: 0.95rem; padding: 9px 0; }
+  .mini-cal-sem { font-size: 0.85rem; }
+  .mini-cal-head { font-size: 1rem; }
   .agenda-lateral > .agenda-box { order: 1; }
   .agenda-principal { order: 2; }
   .agenda-lateral > .agenda-box-legenda { order: 3; }

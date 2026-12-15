@@ -1681,18 +1681,6 @@ export default {
         });
       }
 
-      const matchAssin = path.match(/^\/master\/clinicas\/([^/]+)\/assinatura$/);
-      if (matchAssin && request.method === 'PUT') {
-        const b = await request.json().catch(() => null);
-        const statusAssin = ['ativa', 'teste', 'suspensa'].includes(b?.status_assinatura) ? b.status_assinatura : null;
-        if (!statusAssin) return responderJson(request, { erro: 'Status inválido. Use ativa, teste ou suspensa.' }, 400);
-
-        await env.DB.prepare(
-          "UPDATE clinicas SET status_assinatura = ?, plano = COALESCE(?, plano), atualizado_em = datetime('now') WHERE id = ?"
-        ).bind(statusAssin, b?.plano || null, matchAssin[1]).run();
-        return responderJson(request, { status: 'ok' });
-      }
-
       // Reset de senha do admin da clínica (gera nova senha provisória com trocar_senha = 1)
       if (path === '/master/reset-senha' && request.method === 'POST') {
         const b = await request.json().catch(() => null);

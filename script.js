@@ -2499,7 +2499,6 @@ function configurarPainelMaster() {
         telefone: document.getElementById('mCadTelefone').value.trim(),
         email: document.getElementById('mCadEmail').value.trim(),
         plano: document.getElementById('mCadPlano').value,
-        status_assinatura: document.getElementById('mCadStatus').value,
         nome_admin: document.getElementById('mCadNomeAdmin').value.trim(),
         usuario: document.getElementById('mCadUsuarioAdmin').value.trim().toLowerCase(),
         senha_provisoria: document.getElementById('mCadSenhaProv').value.trim()
@@ -2571,28 +2570,13 @@ function renderizarPainelMaster() {
     tbody.innerHTML = lista.length
       ? lista
           .map((c) => {
-            const st = c.status_assinatura || 'ativa';
-            const badgeClass = st === 'ativa' ? 'realizado' : st === 'teste' ? 'andamento' : 'pendente';
-            const btnToggle =
-              st === 'suspensa'
-                ? `<button type="button" class="btn-success-sm" onclick="masterAlterarAssinatura('${window.escapeHTML(c.id)}', 'ativa', '${window.escapeHTML(c.plano || 'basico')}')">Ativar</button>`
-                : `<button type="button" class="btn-danger-sm" onclick="masterAlterarAssinatura('${window.escapeHTML(c.id)}', 'suspensa', '${window.escapeHTML(c.plano || 'basico')}')">Suspender</button>`;
-
             return `
             <tr>
               <td><strong>${window.escapeHTML(c.nome)}</strong><br><span class="tag-modalidade ${c.modalidade === 'consultorio' ? 'consultorio' : ''}">${c.modalidade === 'consultorio' ? 'CONSULTÓRIO' : 'CLÍNICA'}</span><br><small class="hint">${window.escapeHTML(c.email || c.telefone || '-')}</small></td>
               <td>${window.escapeHTML(c.admin_nome || '-')}<br><small class="hint"><code>${window.escapeHTML(c.admin_usuario || '-')}</code></small></td>
               <td>${Number(c.total_usuarios || 0)} usuários • ${Number(c.total_pacientes || 0)} pacientes</td>
-              <td>${c.modalidade === 'consultorio' ? '<span class="hint">Consultório</span>' : `
-                <select onchange="masterAlterarAssinatura('${window.escapeHTML(c.id)}', '${window.escapeHTML(st)}', this.value)" style="padding:4px 6px; font-size:0.82rem;">
-                  <option value="basico" ${c.plano === 'basico' ? 'selected' : ''}>Básico</option>
-                  <option value="profissional" ${c.plano === 'profissional' ? 'selected' : ''}>Profissional</option>
-                  <option value="premium" ${c.plano === 'premium' ? 'selected' : ''}>Premium</option>
-                </select>`}
-              </td>
-              <td><span class="status-tag ${badgeClass}">${window.escapeHTML(st.toUpperCase())}</span></td>
               <td>${rotuloCobrancaMaster(c)}</td>
-              <td class="item-actions">${btnToggle}
+              <td class="item-actions">
                 ${Number(c.assin_isenta) === 1 ? '' : `<button type="button" class="btn-edit-sm" onclick="masterAbrirPreco('${window.escapeHTML(c.id)}')">Preço</button>`}
                 <button type="button" class="${Number(c.assin_isenta) === 1 ? 'btn-danger-sm' : 'btn-edit-sm'}" onclick="masterAlternarCortesia('${window.escapeHTML(c.id)}', ${Number(c.assin_isenta) === 1 ? 'false' : 'true'})">${Number(c.assin_isenta) === 1 ? 'Tirar cortesia' : 'Dar cortesia'}</button>
                 <button type="button" class="btn-danger-sm" title="Excluir clínica" onclick="masterAbrirExclusao('${window.escapeHTML(c.id)}')">Excluir</button>
@@ -2600,7 +2584,7 @@ function renderizarPainelMaster() {
             </tr>`;
           })
           .join('')
-      : '<tr><td colspan="7">Nenhuma clínica cadastrada ainda.</td></tr>';
+      : '<tr><td colspan="5">Nenhuma clínica cadastrada ainda.</td></tr>';
   }
 
   // Select da aba Reset de Senha
@@ -2650,15 +2634,6 @@ window.masterAlternarCortesia = async function (clinicaId, darCortesia) {
     await carregarDadosMaster();
   } catch (err) {
     alert(`Erro ao alterar a cortesia: ${err.message}`);
-  }
-};
-
-window.masterAlterarAssinatura = async function (clinicaId, status_assinatura, plano) {
-  try {
-    await DopinAPI.masterAtualizarAssinatura(clinicaId, { status_assinatura, plano });
-    await carregarDadosMaster();
-  } catch (err) {
-    alert(`Erro ao atualizar assinatura: ${err.message}`);
   }
 };
 

@@ -975,7 +975,10 @@ async function lerVerificacaoAsaas(env) {
 // caracteres de controle não quebram o header; acentos vão em filename* UTF-8).
 function contentDispositionInline(nome, mime) {
   const extensao = MIME_PERMITIDOS[mime] || 'bin';
-  const limpo = String(nome || '').replace(/[\u0000-\u001f\u007f"\\/]/g, '_').trim().slice(0, 150) || `documento.${extensao}`;
+  // Troca surrogates soltos por \uFFFD e corta por caractere (não por unidade UTF-16),
+  // para não partir um emoji ao meio: isso fazia o encodeURIComponent lançar URIError (500).
+  const semSurrogateSolto = String(nome || '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD');
+  const limpo = Array.from(semSurrogateSolto.replace(/[\u0000-\u001f\u007f"\\/]/g, '_').trim()).slice(0, 150).join('') || `documento.${extensao}`;
   const ascii = limpo.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/[;%]/g, '_') || `documento.${extensao}`;
   return `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(limpo)}`;
 }

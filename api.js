@@ -163,6 +163,11 @@ const DopinAPI = {
   // Repasses & Configurações & Logo (R2)
   registrarPagamento(payload) { return this.request('/pagamentos', { method: 'POST', body: payload }); },
 
+  // Histórico de alterações (somente Administração)
+  buscarHistorico(inicio, fim) {
+    return this.request(`/historico?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}`);
+  },
+
   // Fechamento por período
   buscarFechamento(inicio, fim) {
     return this.request(`/fechamento?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}`);

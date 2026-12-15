@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261215v" />
+  <link rel="stylesheet" href="style.css?v=20261215w" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -1781,6 +1781,56 @@
           </div>
         </div>
 
+        <!-- Histórico de alterações (registro de auditoria do servidor) -->
+        <div class="card" id="cardHistorico">
+          <div class="card-header">
+            <h3><i data-lucide="history"></i> Histórico de alterações</h3>
+            <span class="hint">Quem excluiu, editou, aprovou ou pagou o quê, e quando. Somente leitura.</span>
+          </div>
+          <form id="formHistorico" class="periodo-form">
+            <div class="form-group">
+              <label for="histInicio">De</label>
+              <input type="date" id="histInicio" required />
+            </div>
+            <div class="form-group">
+              <label for="histFim">Até</label>
+              <input type="date" id="histFim" required />
+            </div>
+            <div class="form-group">
+              <label for="histGrupo">Tipo</label>
+              <select id="histGrupo">
+                <option value="">Todos</option>
+                <option value="financeiro">Financeiro</option>
+                <option value="pacientes">Pacientes</option>
+                <option value="agenda">Agenda</option>
+                <option value="acessos">Acessos</option>
+                <option value="assinatura">Assinatura</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="histBusca">Buscar</label>
+              <input type="search" id="histBusca" placeholder="Paciente, usuário, ação..." />
+            </div>
+            <div class="periodo-acoes">
+              <button type="submit" class="btn btn-primary" id="btnBuscarHistorico"><i data-lucide="search"></i> Ver histórico</button>
+            </div>
+          </form>
+          <p id="histResumo" class="hint"></p>
+          <div class="table-responsive">
+            <table class="tabela-historico">
+              <thead>
+                <tr>
+                  <th>Quando</th>
+                  <th>Quem</th>
+                  <th>O que</th>
+                  <th>Detalhes</th>
+                </tr>
+              </thead>
+              <tbody id="histCorpo"><tr><td colspan="4" class="hint">Escolha o período e clique em "Ver histórico".</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
         <!-- Consultório: banco de medicamentos dentro de Configuração (blocos movidos pelo consultorio.js) -->
         <div id="configMedicamentosSlot" class="so-consultorio"></div>
       </section>
@@ -2377,7 +2427,7 @@
 
   <script src="transicao.js?v=20261207a"></script>
   <script src="offline.js?v=20261215d"></script>
-  <script src="api.js?v=20261215s"></script>
+  <script src="api.js?v=20261215t"></script>
   <script src="billing.js?v=20261201c"></script>
   <script src="medicamentos.js?v=20261201c"></script>
   <script src="pdf-documentos.js?v=20261215c"></script>
@@ -2385,6 +2435,7 @@
   <script src="prontuario.js?v=20261215u"></script>
   <script src="agenda.js?v=20261215p"></script>
   <script src="financeiro.js?v=20261201c"></script>
+  <script src="historico.js?v=20261215a"></script>
   <script src="master-conta.js?v=20261215a"></script>
   <script src="master-precos.js?v=20261201c"></script>
   <script src="master-excluir.js?v=20261201c"></script>

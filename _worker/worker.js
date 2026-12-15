@@ -2619,6 +2619,31 @@ export default {
       });
     }
 
+    // 7E. HISTÓRICO DE ALTERAÇÕES (REGISTRO DE AUDITORIA) — SOMENTE ADMINISTRAÇÃO
+    // Datas em horário de Brasília; o banco guarda em UTC (datetime('now')).
+    if (path === '/historico' && request.method === 'GET') {
+      if (sessao.perfil !== 'Administração') {
+        return responderJson(request, { erro: 'Apenas Administração pode consultar o histórico.' }, 403);
+      }
+      const inicio = url.searchParams.get('inicio') || '';
+      const fim = url.searchParams.get('fim') || '';
+      if (!RE_DATA.test(inicio) || !RE_DATA.test(fim) || inicio > fim) {
+        return responderJson(request, { erro: 'Informe data inicial e final válidas (inicial ≤ final).' }, 400);
+      }
+      const LIMITE = 500;
+      const { results } = await env.DB.prepare(
+        `SELECT l.id, l.acao, l.detalhes, datetime(l.criado_em, '-3 hours') AS criado_em, l.usuario_id, u.nome AS usuario_nome
+         FROM logs_auditoria l LEFT JOIN usuarios u ON u.id = l.usuario_id AND u.clinica_id = l.clinica_id
+         WHERE l.clinica_id = ? AND datetime(l.criado_em, '-3 hours') >= ? AND datetime(l.criado_em, '-3 hours') < datetime(?, '+1 day')
+         ORDER BY l.criado_em DESC LIMIT ?`
+      ).bind(cid, inicio, fim, LIMITE + 1).all();
+      return responderJson(request, {
+        status: 'ok', inicio, fim,
+        registros: (results || []).slice(0, LIMITE),
+        mais: (results || []).length > LIMITE
+      });
+    }
+
     // 7D. FUNCIONÁRIOS CLT + PAGAMENTO DE SALÁRIO (LANÇA EM SAÍDAS) — SOMENTE ADMINISTRAÇÃO
     if (path.startsWith('/funcionarios') && sessao.perfil !== 'Administração') {
       return responderJson(request, { erro: 'Apenas Administração pode gerenciar funcionários.' }, 403);

@@ -18,6 +18,7 @@ const ARQUIVOS = [
   'prontuario.js',
   'agenda.js',
   'financeiro.js',
+  'historico.js',
   'master-conta.js',
   'master-precos.js',
   'master-excluir.js',

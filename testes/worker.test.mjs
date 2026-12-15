@@ -131,3 +131,39 @@ test('evolução clínica: edita só o autor; exclui só a Administração (com 
   assert.equal(db.prepare('SELECT COUNT(*) n FROM evolucoes_clinicas').get().n, 0);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM logs_auditoria WHERE acao = 'EVOLUCAO_EXCLUIDA'").get().n, 1);
 });
+
+test('exclusão de atendimento: Recepção pede, Administração aprova ou rejeita', async () => {
+  const { chamar, db } = await novoAmbiente();
+  const novo = async () => (await chamar('POST', '/atendimentos', {
+    data: hojeBrasilia(), pacienteId: 'p1', procedimento: 'Limpeza', espNome: 'CLINICO', formaId: 'pix',
+    dentistaVendaId: 'AUSENTE', dentistaExecId: 'AUSENTE', valorPago: 100
+  }, 'rec1')).json.id;
+  const total = () => db.prepare('SELECT COUNT(*) n FROM atendimentos').get().n;
+
+  const a1 = await novo();
+  assert.equal((await chamar('DELETE', `/atendimentos/${a1}`, {}, 'rec1')).status, 400); // sem motivo
+  const pedido = await chamar('DELETE', `/atendimentos/${a1}`, { motivo: 'Lançado em duplicidade' }, 'rec1');
+  assert.equal(pedido.status, 202);
+  assert.equal(pedido.json.modo, 'pendente');
+  assert.equal(total(), 1); // continua até a Administração decidir
+  assert.equal((await chamar('DELETE', `/atendimentos/${a1}`, { motivo: 'de novo' }, 'rec1')).status, 409);
+  assert.deepEqual((await chamar('GET', '/dados-iniciais', undefined, 'rec1')).json.exclusoes_pendentes, [a1]);
+
+  const aprov = await chamar('GET', '/aprovacoes');
+  assert.equal(aprov.json.exclusoes.length, 1);
+  assert.equal((await chamar('POST', `/aprovacoes/exclusao/${aprov.json.exclusoes[0].id}`, { decisao: 'aprovado' }, 'rec1')).status, 403);
+  assert.equal((await chamar('POST', `/aprovacoes/exclusao/${aprov.json.exclusoes[0].id}`, { decisao: 'aprovado' })).status, 200);
+  assert.equal(total(), 0);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM logs_auditoria WHERE acao = 'EXCLUSAO_ATENDIMENTO_APROVADA'").get().n, 1);
+
+  const a2 = await novo();
+  await chamar('DELETE', `/atendimentos/${a2}`, { motivo: 'Teste' }, 'rec1');
+  const sol2 = (await chamar('GET', '/aprovacoes')).json.exclusoes[0].id;
+  assert.equal((await chamar('POST', `/aprovacoes/exclusao/${sol2}`, { decisao: 'rejeitado' })).status, 200);
+  assert.equal(total(), 1);
+  assert.deepEqual((await chamar('GET', '/dados-iniciais', undefined, 'rec1')).json.exclusoes_pendentes, []);
+
+  // Administração exclui direto
+  assert.equal((await chamar('DELETE', `/atendimentos/${a2}`)).json.modo, 'excluido');
+  assert.equal(total(), 0);
+});

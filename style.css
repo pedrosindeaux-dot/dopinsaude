@@ -1167,8 +1167,8 @@ tfoot tr.row-media td {
 .demo-header-doc {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  border-bottom: 2px solid var(--petrol-800);
+  align-items: center;
+  border-bottom: 1.5px solid var(--petrol-800);
   padding-bottom: 14px;
   margin-bottom: 18px;
   flex-wrap: wrap;
@@ -1178,26 +1178,40 @@ tfoot tr.row-media td {
 .demo-header-brand {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 24px;
+  flex: 1;
+  min-width: 0;
 }
 
 .demo-clinic-logo {
-  max-height: 58px;
-  max-width: 140px;
+  flex: 0 0 auto;
+  max-height: 110px;
+  max-width: 30%;
   object-fit: contain;
-  border-radius: 6px;
 }
 
 .demo-header-doc h4 {
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 1.2rem;
+  font-size: 1.4rem;
+  font-weight: 700;
   color: var(--petrol-800);
 }
 
 .demo-header-doc p {
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   color: var(--text-muted);
   margin-top: 3px;
+}
+
+.demo-header-doc .demo-cro {
+  margin-top: 5px;
+  color: #0d9488;
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.demo-header-doc .demo-contato {
+  font-size: 0.76rem;
 }
 
 .demo-meta-box {

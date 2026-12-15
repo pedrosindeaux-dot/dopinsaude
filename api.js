@@ -103,9 +103,6 @@ const DopinAPI = {
   // Super Admin (Master)
   masterListarClinicas() { return this.request('/master/clinicas'); },
   masterCriarClinica(payload) { return this.request('/master/clinicas', { method: 'POST', body: payload }); },
-  masterAtualizarAssinatura(clinicaId, payload) {
-    return this.request(`/master/clinicas/${encodeURIComponent(clinicaId)}/assinatura`, { method: 'PUT', body: payload });
-  },
   masterResetarSenha(payload) { return this.request('/master/reset-senha', { method: 'POST', body: payload }); },
   masterBuscarConta() { return this.request('/master/conta'); },
   masterAlterarSenha(payload) { return this.request('/master/conta/senha', { method: 'PUT', body: payload }); },

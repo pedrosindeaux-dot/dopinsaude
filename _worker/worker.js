@@ -246,6 +246,7 @@ const STATUS_AGENDAMENTO = ['agendado', 'confirmado', 'atendido', 'faltou', 'des
 const STATUS_LIBERA_HORARIO = ['cancelado', 'desmarcado'];
 const dataValida = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`));
 const horaValida = (h) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(h || ''));
+const PERFIS_CLINICA = ['Administração', 'Recepção', 'Profissional'];
 const podeAgendar = (perfil) => perfil === 'Administração' || perfil === 'Recepção';
 
 // Valida e normaliza o corpo de um agendamento. Retorna { erro, status } ou { dados }.
@@ -337,6 +338,10 @@ function idDoCliente(b) {
   return RX_UUID.test(id) ? id.toLowerCase() : null;
 }
 // tabela: nome fixo no código (nunca vem da requisição)
+// O paciente da URL precisa ser desta clínica antes de gravar algo ligado a ele
+async function pacienteDaClinica(env, pacId, cid) {
+  return env.DB.prepare('SELECT id FROM pacientes WHERE id = ? AND clinica_id = ?').bind(pacId, cid).first();
+}
 async function registroJaGravado(env, tabela, id, cid) {
   if (!id) return null;
   return env.DB.prepare(`SELECT * FROM ${tabela} WHERE id = ? AND clinica_id = ?`).bind(id, cid).first();
@@ -667,7 +672,7 @@ const precoPlano = (env) => {
   const v = Number(String(env.PLAN_PRICE ?? '149').replace(',', '.'));
   return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : 149;
 };
-const arredondar2 = (v) => Math.round(Number(v) * 100) / 100;
+const arredondar2 = arred2;
 
 // ==================== MODALIDADES: CLÍNICA x CONSULTÓRIO ====================
 // Clínica: equipe (Administração, Recepção, Profissionais). Consultório: um único login,
@@ -1075,7 +1080,7 @@ export default {
         return responderJson(request, { erro: 'Informe usuário e senha.' }, 400);
       }
 
-      const userDigitado = body.usuario.trim().toLowerCase();
+      const userDigitado = String(body.usuario).trim().toLowerCase();
       const senhaDigitada = String(body.senha);
 
       // Limite de tentativas: bloqueado responde 429 antes mesmo de conferir a senha
@@ -2216,8 +2221,13 @@ export default {
       if (sessao.perfil === 'Profissional') {
         return responderJson(request, { erro: 'Sem permissão para excluir.' }, 403);
       }
+      const atendAlvo = await env.DB.prepare('SELECT * FROM atendimentos WHERE id = ? AND clinica_id = ?')
+        .bind(matchDelAtend[1], cid).first();
+      if (!atendAlvo) return responderJson(request, { status: 'ok' }); // já não existe (ex.: exclusão repetida)
       await env.DB.prepare('DELETE FROM atendimentos WHERE id = ? AND clinica_id = ?')
         .bind(matchDelAtend[1], cid).run();
+      await registrarLog(env, cid, sessao.usuario_id, 'ATENDIMENTO_EXCLUIDO',
+        JSON.stringify({ id: atendAlvo.id, data: atendAlvo.data, ...snapshotAtendimento(atendAlvo) }));
       return responderJson(request, { status: 'ok' });
     }
 
@@ -2262,7 +2272,7 @@ export default {
         return responderJson(request, { erro: 'Sem permissão para excluir.' }, 403);
       }
       // Saídas lançadas automaticamente só mudam pela origem (evita repasse/salário "pago" sem saída)
-      const saidaAlvo = await env.DB.prepare('SELECT vinculo_tipo FROM saidas WHERE id = ? AND clinica_id = ?')
+      const saidaAlvo = await env.DB.prepare('SELECT id, data, categoria, descricao_final, valor, vinculo_tipo FROM saidas WHERE id = ? AND clinica_id = ?')
         .bind(matchDelSaida[1], cid).first();
       if (saidaAlvo?.vinculo_tipo) {
         const onde = saidaAlvo.vinculo_tipo === 'salario'
@@ -2270,8 +2280,11 @@ export default {
           : 'na aba Pagamento Dentista (zerando o valor pago)';
         return responderJson(request, { erro: `Esta saída foi lançada automaticamente. Para desfazer, altere ${onde}.` }, 409);
       }
+      if (!saidaAlvo) return responderJson(request, { status: 'ok' });
       await env.DB.prepare('DELETE FROM saidas WHERE id = ? AND clinica_id = ?')
         .bind(matchDelSaida[1], cid).run();
+      await registrarLog(env, cid, sessao.usuario_id, 'SAIDA_EXCLUIDA',
+        JSON.stringify({ id: saidaAlvo.id, data: saidaAlvo.data, categoria: saidaAlvo.categoria, descricao: saidaAlvo.descricao_final, valor: saidaAlvo.valor }));
       return responderJson(request, { status: 'ok' });
     }
 
@@ -2841,10 +2854,24 @@ export default {
         return responderJson(request, { erro: 'Preencha nome, usuario, senha e perfil.' }, 400);
       }
 
-      const usuarioNorm = b.usuario.trim().toLowerCase();
+      if (!PERFIS_CLINICA.includes(b.perfil)) {
+        return responderJson(request, { erro: 'Perfil inválido. Use Administração, Recepção ou Profissional.' }, 400);
+      }
+      if (String(b.senha).length < 6) {
+        return responderJson(request, { erro: 'A senha deve ter no mínimo 6 caracteres.' }, 400);
+      }
+      const usuarioNorm = String(b.usuario).trim().toLowerCase();
       const existente = await env.DB.prepare(
         'SELECT id, ativo FROM usuarios WHERE clinica_id = ? AND usuario = ?'
       ).bind(cid, usuarioNorm).first();
+      // O login é único no sistema todo (a tela de login não pergunta a clínica):
+      // o mesmo login ativo em outra clínica faria uma das duas contas parar de entrar.
+      const emOutraClinica = await env.DB.prepare(
+        'SELECT id FROM usuarios WHERE usuario = ? AND clinica_id <> ? AND ativo = 1 LIMIT 1'
+      ).bind(usuarioNorm, cid).first();
+      if (emOutraClinica) {
+        return responderJson(request, { erro: `O login "${usuarioNorm}" já está em uso no sistema. Escolha outro.` }, 409);
+      }
 
       const senhaHash = await gerarHashSenha(b.senha);
 
@@ -2854,22 +2881,29 @@ export default {
         }
         await env.DB.prepare(
           'UPDATE usuarios SET nome = ?, senha_hash = ?, perfil = ?, ativo = 1 WHERE id = ? AND clinica_id = ?'
-        ).bind(b.nome.trim(), senhaHash, b.perfil, existente.id, cid).run();
+        ).bind(String(b.nome).trim(), senhaHash, b.perfil, existente.id, cid).run();
         return responderJson(request, { status: 'ok', id: existente.id, reativado: true }, 200);
       }
 
       const id = crypto.randomUUID();
       await env.DB.prepare(
         'INSERT INTO usuarios (id, clinica_id, nome, usuario, senha_hash, perfil) VALUES (?, ?, ?, ?, ?, ?)'
-      ).bind(id, cid, b.nome.trim(), usuarioNorm, senhaHash, b.perfil).run();
+      ).bind(id, cid, String(b.nome).trim(), usuarioNorm, senhaHash, b.perfil).run();
       return responderJson(request, { status: 'ok', id }, 201);
     }
 
     const matchDelUser = path.match(/^\/usuarios\/([^/]+)$/);
     if (matchDelUser && request.method === 'DELETE') {
       if (sessao.perfil !== 'Administração') return responderJson(request, { erro: 'Acesso negado.' }, 403);
+      if (matchDelUser[1] === sessao.usuario_id) {
+        return responderJson(request, { erro: 'Você não pode remover o seu próprio acesso.' }, 400);
+      }
+      const alvoUser = await env.DB.prepare('SELECT nome, usuario FROM usuarios WHERE id = ? AND clinica_id = ? AND ativo = 1')
+        .bind(matchDelUser[1], cid).first();
+      if (!alvoUser) return responderJson(request, { erro: 'Usuário não encontrado.' }, 404);
       await env.DB.prepare('UPDATE usuarios SET ativo = 0 WHERE id = ? AND clinica_id = ?')
         .bind(matchDelUser[1], cid).run();
+      await registrarLog(env, cid, sessao.usuario_id, 'USUARIO_DESATIVADO', `${alvoUser.nome} (${alvoUser.usuario})`);
       return responderJson(request, { status: 'ok' });
     }
 
@@ -3164,6 +3198,7 @@ export default {
       const jaProc = await registroJaGravado(env, 'procedimentos_paciente', idCliProc, cid);
       if (jaProc) return responderJson(request, { status: 'ok', id: jaProc.id, ja_registrado: true });
       if (!b?.descricao) return responderJson(request, { erro: 'Descrição do procedimento é obrigatória.' }, 400);
+      if (!(await pacienteDaClinica(env, pacId, cid))) return responderJson(request, { erro: 'Paciente não encontrado.' }, 404);
       const statusVal = ['Pendente', 'Em andamento', 'Realizado'].includes(b.status) ? b.status : 'Pendente';
       const id = idCliProc || crypto.randomUUID();
       await env.DB.prepare(
@@ -3272,6 +3307,7 @@ export default {
       const jaPag = await registroJaGravado(env, 'pagamentos_pacientes', idCliPag, cid);
       if (jaPag) return responderJson(request, { status: 'ok', id: jaPag.id, ja_registrado: true });
       if (!b?.valor || Number(b.valor) <= 0) return responderJson(request, { erro: 'Informe um valor positivo.' }, 400);
+      if (!(await pacienteDaClinica(env, matchPagPac[1], cid))) return responderJson(request, { erro: 'Paciente não encontrado.' }, 404);
       const id = idCliPag || crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO pagamentos_pacientes (id, clinica_id, paciente_id, valor, forma_pagamento, data_pagamento, observacao, registrado_por_usuario_id)
@@ -3309,6 +3345,7 @@ export default {
       if (!b?.data_atendimento || !b?.descricao) {
         return responderJson(request, { erro: 'Informe a data e a descrição da evolução.' }, 400);
       }
+      if (!(await pacienteDaClinica(env, matchEvolList[1], cid))) return responderJson(request, { erro: 'Paciente não encontrado.' }, 404);
       const id = idCliEv || crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO evolucoes_clinicas (id, clinica_id, paciente_id, profissional_id, profissional_nome, data_atendimento, descricao)
@@ -3416,6 +3453,7 @@ export default {
       const jaDoc = await registroJaGravado(env, 'documentos_emitidos', idCliDoc, cid);
       if (jaDoc) return responderJson(request, { status: 'ok', id: jaDoc.id, ja_registrado: true });
       if (!b?.tipo || !b?.conteudo) return responderJson(request, { erro: 'Dados do documento incompletos.' }, 400);
+      if (!(await pacienteDaClinica(env, matchDocsEmitidos[1], cid))) return responderJson(request, { erro: 'Paciente não encontrado.' }, 404);
       const id = idCliDoc || crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO documentos_emitidos (id, clinica_id, paciente_id, profissional_id, tipo, titulo, conteudo_json)

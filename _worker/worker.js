@@ -1018,61 +1018,6 @@ export default {
       });
     }
 
-    // 2. REGISTRAR NOVA CLÍNICA + ADMIN + CONFIG PADRÃO (SAAS)
-    if (path === '/auth/registrar-clinica' && request.method === 'POST') {
-      const body = await request.json().catch(() => null);
-      if (!body?.nome_clinica || !body?.nome_admin || !body?.usuario || !body?.senha) {
-        return responderJson(request, { erro: 'Preencha nome_clinica, nome_admin, usuario e senha.' }, 400);
-      }
-      if (String(body.senha).length < 6) {
-        return responderJson(request, { erro: 'A senha deve ter pelo menos 6 caracteres.' }, 400);
-      }
-
-      const usuarioNovo = body.usuario.trim().toLowerCase();
-      const jaExisteLogin = await env.DB.prepare('SELECT id FROM usuarios WHERE usuario = ?').bind(usuarioNovo).first();
-      if (jaExisteLogin) return responderJson(request, { erro: `O login "${usuarioNovo}" já está em uso no sistema.` }, 409);
-
-      const clinicaId = crypto.randomUUID();
-      const adminId = crypto.randomUUID();
-      const senhaHash = await gerarHashSenha(body.senha);
-      const modalidadeNova = normalizarModalidade(body.modalidade);
-
-      await env.DB.prepare(
-        'INSERT INTO clinicas (id, nome, email, percentual_venda, modalidade, profissional_nome) VALUES (?, ?, ?, ?, ?, ?)'
-      ).bind(
-        clinicaId, body.nome_clinica.trim(), body.email || null, modalidadeNova === 'consultorio' ? 0 : 5,
-        modalidadeNova, modalidadeNova === 'consultorio' ? body.nome_admin.trim() : null
-      ).run();
-      await lerOuCriarAssinatura(env, clinicaId).catch(() => {}); // começa em TRIAL
-
-      await env.DB.prepare(
-        'INSERT INTO usuarios (id, clinica_id, nome, usuario, senha_hash, perfil) VALUES (?, ?, ?, ?, ?, ?)'
-      ).bind(adminId, clinicaId, body.nome_admin.trim(), usuarioNovo, senhaHash, 'Administração').run();
-
-      for (const esp of ESPECIALIDADES_PADRAO) {
-        await env.DB.prepare(
-          'INSERT INTO especialidades (id, clinica_id, nome, percentual) VALUES (?, ?, ?, ?)'
-        ).bind(crypto.randomUUID(), clinicaId, esp.nome, modalidadeNova === 'consultorio' ? 0 : esp.percentual).run();
-      }
-      for (const tx of TAXAS_PADRAO) {
-        await env.DB.prepare(
-          'INSERT INTO taxas_pagamento (id, clinica_id, codigo, nome, taxa) VALUES (?, ?, ?, ?, ?)'
-        ).bind(crypto.randomUUID(), clinicaId, tx.codigo, tx.nome, tx.taxa).run();
-      }
-      for (const cat of CATEGORIAS_SAIDA_PADRAO) {
-        await env.DB.prepare(
-          'INSERT INTO categorias_saida (id, clinica_id, nome) VALUES (?, ?, ?)'
-        ).bind(crypto.randomUUID(), clinicaId, cat).run();
-      }
-
-      const token = await assinarToken(
-        { usuario_id: adminId, clinica_id: clinicaId, perfil: 'Administração', nome: body.nome_admin.trim() },
-        env.JWT_SECRET
-      );
-
-      return responderJson(request, { status: 'ok', clinica_id: clinicaId, usuario_id: adminId, modalidade: modalidadeNova, token }, 201);
-    }
-
     // 3. LOGIN (INCLUI SUPER ADMIN MASTER VIA SECRETS + BLOQUEIO DE ASSINATURA SUSPENSA)
     if (path === '/auth/login' && request.method === 'POST') {
       const body = await request.json().catch(() => null);

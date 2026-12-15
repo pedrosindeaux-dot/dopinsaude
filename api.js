@@ -115,7 +115,6 @@ const DopinAPI = {
   masterRedefinirSenha(payload) { return this.request('/auth/master/redefinir-senha', { method: 'POST', body: payload }); },
 
   // Auth & Senha
-  registrarClinica(payload) { return this.request('/auth/registrar-clinica', { method: 'POST', body: payload }); },
   login(usuario, senha, modalidade) { return this.request('/auth/login', { method: 'POST', body: { usuario, senha, modalidade } }); },
   alterarSenha(payload) { return this.request('/auth/alterar-senha', { method: 'PUT', body: payload }); },
 
@@ -126,7 +125,6 @@ const DopinAPI = {
   masterExcluirClinica(clinicaId, confirmacao) {
     return this.request(`/master/clinicas/${encodeURIComponent(clinicaId)}`, { method: 'DELETE', body: { confirmacao } });
   },
-  masterPlano() { return this.request('/master/plano'); },
   masterVerificarAsaas() { return this.request('/master/asaas/verificar', { method: 'POST', body: {} }); },
   masterImportar(clinicaId, tipo, itens) { return this.request('/master/importar', { method: 'POST', body: { clinica_id: clinicaId, tipo, itens } }); },
   masterAtualizarPlano(preco, aplicarAtuais, modalidade = 'clinica') {
@@ -162,9 +160,7 @@ const DopinAPI = {
   // Repasses & Configurações & Logo (R2)
   registrarPagamento(payload) { return this.request('/pagamentos', { method: 'POST', body: payload }); },
 
-  // Gaveta (abertura / suprimento / sangria) e Fechamento por período
-  criarMovimentoCaixa(payload) { return this.request('/caixa/movimentos', { method: 'POST', body: payload }); },
-  excluirMovimentoCaixa(id) { return this.request(`/caixa/movimentos/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+  // Fechamento por período
   buscarFechamento(inicio, fim) {
     return this.request(`/fechamento?inicio=${encodeURIComponent(inicio)}&fim=${encodeURIComponent(fim)}`);
   },

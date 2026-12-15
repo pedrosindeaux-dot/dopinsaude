@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261215u" />
+  <link rel="stylesheet" href="style.css?v=20261215v" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -2255,26 +2255,6 @@
     </div>
   </div>
 
-  <!-- Modal de Cadastro de Nova Clínica (SaaS) -->
-  <div id="modalCadastroClinica" class="modal-backdrop hidden no-print">
-    <div class="modal-box">
-      <h3><i data-lucide="building-2"></i> Nova Clínica</h3>
-      <p class="hint">Crie o acesso administrativo da sua clínica na nuvem.</p>
-      <form id="formCadastroClinica" style="display:flex; flex-direction:column; gap:10px;">
-        <input type="text" id="cadClinicaNome" placeholder="Nome da clínica *" required />
-        <input type="email" id="cadClinicaEmail" placeholder="E-mail institucional (opcional)" />
-        <input type="text" id="cadAdminNome" placeholder="Seu nome completo *" required />
-        <input type="text" id="cadAdminUsuario" placeholder="Usuário de login (ex: admin.sorriso) *" required />
-        <input type="password" id="cadAdminSenha" placeholder="Crie uma senha segura *" minlength="6" required />
-        <p id="cadClinicaErro" class="error-text hidden"></p>
-        <div class="modal-actions">
-          <button type="button" id="btnCancelarCadastroClinica" class="btn btn-outline">Cancelar</button>
-          <button type="submit" id="btnConfirmarCadastroClinica" class="btn btn-primary">Criar Clínica</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- Modal de Agendamento (Agenda) -->
   <div id="modalAgendamento" class="modal-backdrop hidden no-print">
     <div class="modal-box modal-agenda" role="dialog" aria-modal="true" aria-labelledby="agModalTitulo">
@@ -2380,7 +2360,7 @@
 
   <script src="transicao.js?v=20261207a"></script>
   <script src="offline.js?v=20261215c"></script>
-  <script src="api.js?v=20261215q"></script>
+  <script src="api.js?v=20261215r"></script>
   <script src="billing.js?v=20261201c"></script>
   <script src="medicamentos.js?v=20261201c"></script>
   <script src="pdf-documentos.js?v=20261215c"></script>
@@ -2393,7 +2373,7 @@
   <script src="master-excluir.js?v=20261201c"></script>
   <script src="master-importar.js?v=20261203a"></script>
   <script src="consultorio.js?v=20261204a"></script>
-  <script src="script.js?v=20261215p"></script>
+  <script src="script.js?v=20261215q"></script>
   <script src="responsive.js?v=20261201c"></script>
 </body>
 </html>

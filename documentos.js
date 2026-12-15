@@ -202,14 +202,31 @@
         texto: document.getElementById('atTexto').value.trim()
       };
 
-      try {
+      await emitirDocumento(tipo, titulo, conteudo, 'Erro ao salvar documento');
+    });
+  }
+
+  // ==================== EMISSÃO COM A ANIMAÇÃO DE CARREGAMENTO DôPin ====================
+  // Salvar no histórico + montar o documento leva alguns segundos: a transição DôPin
+  // (transicao.js) fica na tela até a visualização abrir. Sem o módulo, executa direto.
+  const comTransicao = (fn) =>
+    window.DopinTransicao ? window.DopinTransicao.executar(fn) : Promise.resolve().then(fn);
+  let emitindo = false; // evita emitir o mesmo documento duas vezes com cliques repetidos
+
+  async function emitirDocumento(tipo, titulo, conteudo, msgErro) {
+    if (emitindo) return;
+    emitindo = true;
+    try {
+      await comTransicao(async () => {
         await DopinAPI.salvarDocumentoEmitido(pacienteAtual.id, { tipo, titulo, conteudo });
         await carregarHistorico(pacienteAtual.id);
         imprimirDocumento(tipo, conteudo);
-      } catch (err) {
-        alert(`Erro ao salvar documento: ${err.message}`);
-      }
-    });
+      });
+    } catch (err) {
+      alert(`${msgErro}: ${err.message}`);
+    } finally {
+      emitindo = false;
+    }
   }
 
   // ==================== 2 & 3. RECEITUÁRIO COMUM E ESPECIAL (2 VIAS) ====================
@@ -406,13 +423,7 @@
         itens
       };
 
-      try {
-        await DopinAPI.salvarDocumentoEmitido(pacienteAtual.id, { tipo, titulo, conteudo });
-        await carregarHistorico(pacienteAtual.id);
-        imprimirDocumento(tipo, conteudo);
-      } catch (err) {
-        alert(`Erro ao salvar receita no histórico: ${err.message}`);
-      }
+      await emitirDocumento(tipo, titulo, conteudo, 'Erro ao salvar receita no histórico');
     });
   }
 
@@ -509,7 +520,7 @@
     if (!doc) return;
     try {
       const conteudo = JSON.parse(doc.conteudo_json);
-      imprimirDocumento(doc.tipo, conteudo);
+      comTransicao(() => imprimirDocumento(doc.tipo, conteudo));
     } catch {
       alert('Não foi possível ler os dados salvos deste documento.');
     }
@@ -647,7 +658,9 @@
   }
 
   function imprimirOrcamento(conteudo) {
-    imprimirDocumento('orcamento', { ...conteudo, cabecalho: conteudo.cabecalho || dadosCabecalhoPadrao() });
+    return comTransicao(() =>
+      imprimirDocumento('orcamento', { ...conteudo, cabecalho: conteudo.cabecalho || dadosCabecalhoPadrao() })
+    );
   }
 
   function imprimirDocumento(tipo, conteudo) {

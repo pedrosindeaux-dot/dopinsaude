@@ -167,3 +167,18 @@ test('exclusão de atendimento: Recepção pede, Administração aprova ou rejei
   assert.equal((await chamar('DELETE', `/atendimentos/${a2}`)).json.modo, 'excluido');
   assert.equal(total(), 0);
 });
+
+test('histórico de alterações: só a Administração, só da própria clínica, por período', async () => {
+  const { chamar, db } = await novoAmbiente();
+  db.exec(`INSERT INTO logs_auditoria (id, clinica_id, usuario_id, acao, detalhes, criado_em) VALUES
+    ('l1', 'c1', 'rec1', 'SAIDA_EXCLUIDA', '{}', '2026-12-10 12:00:00'),
+    ('l2', 'c1', 'adm1', 'USUARIO_DESATIVADO', 'x', '2026-12-11 02:00:00'),
+    ('l3', 'c2', 'adm2', 'SAIDA_EXCLUIDA', '{}', '2026-12-10 12:00:00')`);
+  assert.equal((await chamar('GET', '/historico?inicio=2026-12-01&fim=2026-12-31', undefined, 'rec1')).status, 403);
+  assert.equal((await chamar('GET', '/historico?inicio=2026-12-31&fim=2026-12-01')).status, 400);
+  const r = await chamar('GET', '/historico?inicio=2026-12-10&fim=2026-12-10');
+  // l2 foi gravado 02:00 UTC do dia 11 = 23:00 do dia 10 em Brasília
+  assert.deepEqual(r.json.registros.map((x) => x.id), ['l2', 'l1']);
+  assert.equal(r.json.registros[1].usuario_nome, 'Recepção Um');
+  assert.equal(r.json.registros[0].criado_em, '2026-12-10 23:00:00');
+});

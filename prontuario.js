@@ -1341,6 +1341,14 @@
   }
 
   // ==================== 4. EVOLUÇÃO CLÍNICA ====================
+  // Registro do prontuário: só quem escreveu edita; excluir, só a Administração (o servidor confere)
+  function podeEditarEvolucao(ev) {
+    const s = window.sessaoAtual || {};
+    const meuId = s.usuarioId || s.dentistaId || s.recepcaoId;
+    return Boolean(meuId) && ev.profissional_id === meuId;
+  }
+  const podeExcluirEvolucao = () => window.sessaoAtual?.perfil === 'Administração';
+
   function renderizarEvolucoes() {
     const container = document.getElementById('listaEvolucoesContainer');
     if (!container) return;
@@ -1360,8 +1368,8 @@
               ${ev.profissional_nome ? `<small class="hint" style="margin-left:8px;">• ${window.escapeHTML(ev.profissional_nome)}</small>` : ''}
             </div>
             <div class="item-actions">
-              <button type="button" class="btn-edit-sm" onclick="ProntuarioModule.editarEvolucao('${window.escapeHTML(ev.id)}')">Editar</button>
-              <button type="button" class="btn-danger-sm" onclick="ProntuarioModule.excluirEvolucao('${window.escapeHTML(ev.id)}')">Excluir</button>
+              ${podeEditarEvolucao(ev) ? `<button type="button" class="btn-edit-sm" onclick="ProntuarioModule.editarEvolucao('${window.escapeHTML(ev.id)}')">Editar</button>` : ''}
+              ${podeExcluirEvolucao() ? `<button type="button" class="btn-danger-sm" onclick="ProntuarioModule.excluirEvolucao('${window.escapeHTML(ev.id)}')">Excluir</button>` : ''}
             </div>
           </div>
           <div class="evolucao-texto">${window.escapeHTML(ev.descricao)}</div>
@@ -1372,7 +1380,7 @@
 
   function editarEvolucao(evolId) {
     const ev = evolucoesAtuais.find((e) => e.id === evolId);
-    if (!ev) return;
+    if (!ev || !podeEditarEvolucao(ev)) return;
     document.getElementById('evolEditId').value = ev.id;
     document.getElementById('evolData').value = ev.data_atendimento;
     document.getElementById('evolDescricao').value = ev.descricao;
@@ -1384,7 +1392,7 @@
   }
 
   async function excluirEvolucao(evolId) {
-    if (!pacienteAtualId) return;
+    if (!pacienteAtualId || !podeExcluirEvolucao()) return;
     if (!confirm('Deseja excluir permanentemente esta evolução clínica?')) return;
     try {
       await DopinAPI.excluirEvolucao(pacienteAtualId, evolId);

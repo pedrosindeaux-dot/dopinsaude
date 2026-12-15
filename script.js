@@ -175,6 +175,11 @@ async function carregarDadosDaNuvem() {
     const modalidadeClinica = c.modalidade === 'consultorio' ? 'consultorio' : 'clinica';
     if (window.sessaoAtual) {
       window.sessaoAtual.modalidade = modalidadeClinica;
+      // Id do próprio usuário (sessões salvas antes desta versão não o tinham)
+      if (!window.sessaoAtual.usuarioId) {
+        const euMesmo = (res.usuarios || []).find((u) => u.usuario === window.sessaoAtual.loginUsuario);
+        if (euMesmo) window.sessaoAtual.usuarioId = euMesmo.id;
+      }
       // Consultório: o login único também é o profissional dos atendimentos e da agenda
       if (modalidadeClinica === 'consultorio' && !window.sessaoAtual.dentistaId) {
         const eu = (res.usuarios || []).find((u) => u.usuario === window.sessaoAtual.loginUsuario);
@@ -597,6 +602,7 @@ function configurarLogin() {
         {
           usuario: u.nome,
           loginUsuario: u.usuario,
+          usuarioId: u.id,
           perfil: u.perfil,
           modalidade: u.perfil === 'SuperAdmin' ? null : (u.modalidade || 'clinica'),
           dentistaId: u.perfil === 'Profissional' || u.modalidade === 'consultorio' ? u.id : null,

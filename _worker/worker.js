@@ -327,6 +327,21 @@ function responderJson(request, dados, status = 200) {
   });
 }
 
+// ==================== REGISTROS CRIADOS SEM INTERNET ====================
+// O sistema guarda alterações feitas sem internet e as envia depois. Registros novos
+// chegam com o id já definido pelo navegador (UUID). Se o mesmo envio chegar duas vezes
+// (resposta perdida, reenvio), o segundo apenas confirma o que já foi gravado.
+const RX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function idDoCliente(b) {
+  const id = String(b?.id || '');
+  return RX_UUID.test(id) ? id.toLowerCase() : null;
+}
+// tabela: nome fixo no código (nunca vem da requisição)
+async function registroJaGravado(env, tabela, id, cid) {
+  if (!id) return null;
+  return env.DB.prepare(`SELECT * FROM ${tabela} WHERE id = ? AND clinica_id = ?`).bind(id, cid).first();
+}
+
 async function registrarLog(env, clinicaId, usuarioId, acao, detalhes = '') {
   try {
     await env.DB.prepare(
@@ -2084,6 +2099,9 @@ export default {
         return responderJson(request, { erro: 'Perfil Profissional não pode lançar atendimentos financeiros.' }, 403);
       }
       const b = await request.json().catch(() => null);
+      const idCliAt = idDoCliente(b);
+      const jaAt = await registroJaGravado(env, 'atendimentos', idCliAt, cid);
+      if (jaAt) return responderJson(request, { status: 'ok', id: jaAt.id, status_aprovacao: jaAt.status_aprovacao || 'aprovado', ja_registrado: true });
       if (!dataValida(b?.data)) {
         return responderJson(request, { erro: 'Informe uma data válida para o lançamento.' }, 400);
       }
@@ -2099,7 +2117,7 @@ export default {
       const d = calc.dados;
 
       const statusAprovacao = isRetroativo ? 'pendente' : 'aprovado';
-      const id = crypto.randomUUID();
+      const id = idCliAt || crypto.randomUUID();
 
       await env.DB.prepare(
         `INSERT INTO atendimentos (
@@ -2206,6 +2224,9 @@ export default {
         return responderJson(request, { erro: 'Sem permissão para lançar saídas.' }, 403);
       }
       const b = await request.json().catch(() => null);
+      const idCliSd = idDoCliente(b);
+      const jaSd = await registroJaGravado(env, 'saidas', idCliSd, cid);
+      if (jaSd) return responderJson(request, { status: 'ok', id: jaSd.id, status_aprovacao: jaSd.status_aprovacao || 'aprovado', ja_registrado: true });
       if (!b?.data || !b?.categoria) return responderJson(request, { erro: 'Dados obrigatórios ausentes.' }, 400);
 
       const hoje = dataHojeBrasilia();
@@ -2217,7 +2238,7 @@ export default {
       }
 
       const statusAprovacao = isRetroativo ? 'pendente' : 'aprovado';
-      const id = crypto.randomUUID();
+      const id = idCliSd || crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO saidas (
           id, clinica_id, data, categoria, descricao_final, dentista_id, origem, valor, obs,
@@ -2878,6 +2899,9 @@ export default {
         return responderJson(request, { erro: 'Apenas Recepção e Administração podem criar agendamentos.' }, 403);
       }
       const b = await request.json().catch(() => null);
+      const idCliAg = idDoCliente(b);
+      const jaAg = await registroJaGravado(env, 'agendamentos', idCliAg, cid);
+      if (jaAg) return responderJson(request, { status: 'ok', id: jaAg.id, ja_registrado: true });
       const val = await validarAgendamento(env, cid, b);
       if (val.erro) return responderJson(request, { erro: val.erro }, val.status);
       const d = val.dados;
@@ -2887,7 +2911,7 @@ export default {
         return responderJson(request, { erro: `Horário ocupado: ${d.hora} já está agendado para ${conflito.paciente_nome} com este profissional.` }, 409);
       }
 
-      const id = crypto.randomUUID();
+      const id = idCliAg || crypto.randomUUID();
       try {
         await env.DB.prepare(
           `INSERT INTO agendamentos (id, clinica_id, paciente_id, paciente_nome, profissional_id, especialidade, data, hora,
@@ -2988,6 +3012,9 @@ export default {
 
     if (path === '/pacientes' && request.method === 'POST') {
       const b = await request.json().catch(() => null);
+      const idCliPac = idDoCliente(b);
+      const jaPac = await registroJaGravado(env, 'pacientes', idCliPac, cid);
+      if (jaPac) return responderJson(request, { status: 'ok', id: jaPac.id, nome: jaPac.nome, cadastro_status: jaPac.cadastro_status || 'completo', ja_registrado: true });
       if (!String(b?.nome || '').trim()) return responderJson(request, { erro: 'O nome do paciente é obrigatório.' }, 400);
       if (sessao.perfil === 'Profissional') CAMPOS_RESTRITOS_PROFISSIONAL.forEach((c) => delete b[c]);
 
@@ -3001,7 +3028,7 @@ export default {
       Object.assign(dados, resp);
       const statusCad = statusCadastro(dados); // nunca confia no status enviado pelo cliente
       const origem = ['mapa_diario', 'agenda'].includes(b.origem_cadastro) ? b.origem_cadastro : 'cadastro';
-      const id = crypto.randomUUID();
+      const id = idCliPac || crypto.randomUUID();
 
       try {
         await env.DB.prepare(
@@ -3130,9 +3157,12 @@ export default {
     if (matchProcList && request.method === 'POST') {
       const pacId = matchProcList[1];
       const b = await request.json().catch(() => null);
+      const idCliProc = idDoCliente(b);
+      const jaProc = await registroJaGravado(env, 'procedimentos_paciente', idCliProc, cid);
+      if (jaProc) return responderJson(request, { status: 'ok', id: jaProc.id, ja_registrado: true });
       if (!b?.descricao) return responderJson(request, { erro: 'Descrição do procedimento é obrigatória.' }, 400);
       const statusVal = ['Pendente', 'Em andamento', 'Realizado'].includes(b.status) ? b.status : 'Pendente';
-      const id = crypto.randomUUID();
+      const id = idCliProc || crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO procedimentos_paciente (id, clinica_id, paciente_id, dente_fdi, descricao, valor, status)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
@@ -3235,8 +3265,11 @@ export default {
         return responderJson(request, { erro: 'Profissional não pode registrar pagamentos financeiros.' }, 403);
       }
       const b = await request.json().catch(() => null);
+      const idCliPag = idDoCliente(b);
+      const jaPag = await registroJaGravado(env, 'pagamentos_pacientes', idCliPag, cid);
+      if (jaPag) return responderJson(request, { status: 'ok', id: jaPag.id, ja_registrado: true });
       if (!b?.valor || Number(b.valor) <= 0) return responderJson(request, { erro: 'Informe um valor positivo.' }, 400);
-      const id = crypto.randomUUID();
+      const id = idCliPag || crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO pagamentos_pacientes (id, clinica_id, paciente_id, valor, forma_pagamento, data_pagamento, observacao, registrado_por_usuario_id)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -3267,10 +3300,13 @@ export default {
 
     if (matchEvolList && request.method === 'POST') {
       const b = await request.json().catch(() => null);
+      const idCliEv = idDoCliente(b);
+      const jaEv = await registroJaGravado(env, 'evolucoes_clinicas', idCliEv, cid);
+      if (jaEv) return responderJson(request, { status: 'ok', id: jaEv.id, ja_registrado: true });
       if (!b?.data_atendimento || !b?.descricao) {
         return responderJson(request, { erro: 'Informe a data e a descrição da evolução.' }, 400);
       }
-      const id = crypto.randomUUID();
+      const id = idCliEv || crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO evolucoes_clinicas (id, clinica_id, paciente_id, profissional_id, profissional_nome, data_atendimento, descricao)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
@@ -3373,8 +3409,11 @@ export default {
         return responderJson(request, { erro: 'Somente o profissional pode emitir receituários, atestados e declarações.' }, 403);
       }
       const b = await request.json().catch(() => null);
+      const idCliDoc = idDoCliente(b);
+      const jaDoc = await registroJaGravado(env, 'documentos_emitidos', idCliDoc, cid);
+      if (jaDoc) return responderJson(request, { status: 'ok', id: jaDoc.id, ja_registrado: true });
       if (!b?.tipo || !b?.conteudo) return responderJson(request, { erro: 'Dados do documento incompletos.' }, 400);
-      const id = crypto.randomUUID();
+      const id = idCliDoc || crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO documentos_emitidos (id, clinica_id, paciente_id, profissional_id, tipo, titulo, conteudo_json)
          VALUES (?, ?, ?, ?, ?, ?, ?)`

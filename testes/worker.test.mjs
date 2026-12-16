@@ -198,3 +198,16 @@ test('anexo do paciente: envia, lista e exclui', async () => {
   db.exec("DELETE FROM pacientes WHERE id = 'p1'");
   assert.equal(db.prepare('SELECT count(*) n FROM documentos').get().n, 0);
 });
+
+test('procedimento do dente pode trocar entre permanente e decíduo (15 <-> 55)', async () => {
+  const { chamar, db } = await novoAmbiente();
+  const criado = await chamar('POST', '/pacientes/p1/procedimentos', { dente_fdi: '15', descricao: 'Restauração', valor: 100 });
+  assert.equal(criado.status, 201);
+  const dente = () => db.prepare('SELECT dente_fdi FROM procedimentos_paciente WHERE id = ?').get(criado.json.id).dente_fdi;
+  await chamar('PUT', `/pacientes/p1/procedimentos/${criado.json.id}`, { dente_fdi: '55', descricao: 'Restauração', valor: 100 });
+  assert.equal(dente(), '55');
+  await chamar('PUT', `/pacientes/p1/procedimentos/${criado.json.id}`, { descricao: 'Restauração', valor: 100 });
+  assert.equal(dente(), '55'); // sem dente_fdi no corpo, mantém
+  await chamar('PUT', `/pacientes/p1/procedimentos/${criado.json.id}`, { dente_fdi: '58', descricao: 'Restauração', valor: 100 });
+  assert.equal(dente(), '55'); // 58 não existe na dentição decídua
+});

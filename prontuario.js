@@ -1,11 +1,28 @@
 // ==================== MÓDULO DE PACIENTES, ANAMNESE, ODONTOGRAMA, ORÇAMENTO E EVOLUÇÃO ====================
 (function () {
   const QUADRANTES_FDI = [
-    { titulo: 'Superior Direito (18–11)', dentes: ['18', '17', '16', '15', '14', '13', '12', '11'] },
-    { titulo: 'Superior Esquerdo (21–28)', dentes: ['21', '22', '23', '24', '25', '26', '27', '28'] },
-    { titulo: 'Inferior Direito (48–41)', dentes: ['48', '47', '46', '45', '44', '43', '42', '41'] },
-    { titulo: 'Inferior Esquerdo (31–38)', dentes: ['31', '32', '33', '34', '35', '36', '37', '38'] }
+    { titulo: 'Superior Direito (18–11 | decíduos 55–51)', dentes: ['18', '17', '16', '15', '14', '13', '12', '11'] },
+    { titulo: 'Superior Esquerdo (21–28 | decíduos 61–65)', dentes: ['21', '22', '23', '24', '25', '26', '27', '28'] },
+    { titulo: 'Inferior Direito (48–41 | decíduos 85–81)', dentes: ['48', '47', '46', '45', '44', '43', '42', '41'] },
+    { titulo: 'Inferior Esquerdo (31–38 | decíduos 71–75)', dentes: ['31', '32', '33', '34', '35', '36', '37', '38'] }
   ];
+
+  // Dentição decídua (FDI quadrantes 5–8): divide a linha com o permanente da mesma posição (15 / 55).
+  // Os molares 16–18, 26–28, 36–38 e 46–48 não têm decíduo correspondente.
+  function deciduoDe(num) {
+    const q = Number(String(num)[0]);
+    const pos = Number(String(num)[1]);
+    return q >= 1 && q <= 4 && pos >= 1 && pos <= 5 ? `${q + 4}${pos}` : null;
+  }
+  // Posição na tela (número do permanente) de um dente salvo: 55 -> 15
+  function posicaoDoDente(num) {
+    const s = String(num || '');
+    const q = Number(s[0]);
+    return q >= 5 && q <= 8 && s.length === 2 ? `${q - 4}${s[1]}` : s;
+  }
+  // Qual número está escolhido em cada linha (permanente ou decíduo), por posição
+  const denteEscolhido = {};
+  let pacienteDasEscolhas = null;
 
   const ARCADA_SUP = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
   const ARCADA_INF = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
@@ -1018,18 +1035,32 @@
     procedimentosAtuais
       .filter((p) => p.dente_fdi)
       .forEach((p) => {
-        mapaDentes[String(p.dente_fdi)] = p;
+        const pos = posicaoDoDente(p.dente_fdi);
+        // Se a mesma posição tiver os dois registros, a linha mostra o mais recente
+        mapaDentes[pos] = p;
       });
+    // Escolhas de linhas ainda sem registro valem só para o paciente aberto
+    if (pacienteDasEscolhas !== pacienteAtualId) {
+      Object.keys(denteEscolhido).forEach((k) => delete denteEscolhido[k]);
+      pacienteDasEscolhas = pacienteAtualId;
+    }
+    Object.entries(mapaDentes).forEach(([pos, p]) => { denteEscolhido[pos] = String(p.dente_fdi); });
 
     const renderArcada = (lista) =>
       lista
         .map((num) => {
           const item = mapaDentes[num];
+          const dec = deciduoDe(num);
+          const ehDec = !!(item && dec && String(item.dente_fdi) === dec);
           const stClass = item ? `st-${classeStatus(item.status)}` : '';
-          const title = item ? `Dente ${num}: ${item.descricao} (${item.status})` : `Dente ${num}: Sem registro`;
+          const rotulo = dec ? `${num} / ${dec}` : num;
+          const title = item ? `Dente ${item.dente_fdi}: ${item.descricao} (${item.status})` : `Dente ${rotulo}: Sem registro`;
+          const numeros = dec
+            ? `<span class="tooth-num${ehDec ? ' inativo' : ''}">${num}</span><span class="tooth-num tooth-num-dec${ehDec ? ' ativo' : ''}">${dec}</span>`
+            : `<span class="tooth-num">${num}</span>`;
           return `
             <button type="button" class="tooth-chip ${stClass}" title="${window.escapeHTML(title)}" onclick="ProntuarioModule.focarDente('${num}')">
-              <span class="tooth-num">${num}</span>
+              ${numeros}
               <span class="tooth-dot"></span>
             </button>`;
         })
@@ -1050,14 +1081,23 @@
             const desc = reg ? reg.descricao : '';
             const val = reg ? Number(reg.valor || 0) : '';
             const st = reg ? reg.status : 'Pendente';
+            const dec = deciduoDe(num);
+            const escolhido = denteEscolhido[num] || num;
+            const badge = dec
+              ? `<span class="tooth-badge tooth-badge-duplo" title="Escolha o dente: permanente (${num}) ou decíduo (${dec})">` +
+                `<button type="button" id="odDente_${num}_${num}" class="${escolhido === num ? 'ativo' : ''}" onclick="ProntuarioModule.escolherDente('${num}', '${num}')">${num}</button>` +
+                `<span class="sep">/</span>` +
+                `<button type="button" id="odDente_${num}_${dec}" class="${escolhido === dec ? 'ativo' : ''}" onclick="ProntuarioModule.escolherDente('${num}', '${dec}')">${dec}</button>` +
+                `</span>`
+              : `<span class="tooth-badge">${num}</span>`;
             const btnDel = reg
               ? `<button type="button" class="btn-danger-sm" title="Excluir procedimento" onclick="ProntuarioModule.excluirProcedimento('${window.escapeHTML(procId)}')">×</button>`
               : '';
 
             return `
               <div class="tooth-plan-row" id="toothRow_${num}">
-                <span class="tooth-badge">${num}</span>
-                <input type="text" id="odDesc_${num}" value="${window.escapeHTML(desc)}" placeholder="O que fazer no dente ${num}..." />
+                ${badge}
+                <input type="text" id="odDesc_${num}" value="${window.escapeHTML(desc)}" placeholder="O que fazer no dente ${escolhido}..." />
                 <input type="number" id="odVal_${num}" step="0.01" min="0" value="${val}" placeholder="R$ 0,00" />
                 <select id="odStatus_${num}">
                   <option value="Pendente" ${st === 'Pendente' ? 'selected' : ''}>Pendente</option>
@@ -1115,11 +1155,23 @@
     }
   }
 
-  async function salvarDente(num, procId) {
+  // Troca, na linha da posição, entre o dente permanente e o decíduo (ex.: 15 <-> 55)
+  function escolherDente(pos, num) {
+    if (deciduoDe(pos) === null) return;
+    denteEscolhido[pos] = String(num);
+    [pos, deciduoDe(pos)].forEach((n) => {
+      document.getElementById(`odDente_${pos}_${n}`)?.classList.toggle('ativo', n === String(num));
+    });
+    const inp = document.getElementById(`odDesc_${pos}`);
+    if (inp) inp.placeholder = `O que fazer no dente ${num}...`;
+  }
+
+  async function salvarDente(pos, procId) {
     if (!pacienteAtualId) return;
-    const descricao = document.getElementById(`odDesc_${num}`).value.trim();
-    const valor = Number(document.getElementById(`odVal_${num}`).value) || 0;
-    const status = document.getElementById(`odStatus_${num}`).value;
+    const num = denteEscolhido[pos] || pos;
+    const descricao = document.getElementById(`odDesc_${pos}`).value.trim();
+    const valor = Number(document.getElementById(`odVal_${pos}`).value) || 0;
+    const status = document.getElementById(`odStatus_${pos}`).value;
 
     if (!descricao) {
       alert(`Digite o procedimento necessário para o dente ${num} antes de salvar.`);
@@ -1128,7 +1180,7 @@
 
     try {
       if (procId) {
-        await DopinAPI.atualizarProcedimento(pacienteAtualId, procId, { descricao, valor, status });
+        await DopinAPI.atualizarProcedimento(pacienteAtualId, procId, { dente_fdi: num, descricao, valor, status });
       } else {
         await DopinAPI.criarProcedimento(pacienteAtualId, { dente_fdi: num, descricao, valor, status });
       }
@@ -1249,11 +1301,11 @@
     // Itens digitados no odontograma mas ainda não salvos não entram no orçamento
     const naoSalvos = [...document.querySelectorAll('input[id^="odDesc_"]')].filter((inp) => {
       const dente = inp.id.slice('odDesc_'.length);
-      const salvo = procedimentosAtuais.find((p) => String(p.dente_fdi || '') === dente);
+      const salvo = procedimentosAtuais.find((p) => p.dente_fdi && posicaoDoDente(p.dente_fdi) === dente);
       const valor = document.getElementById(`odVal_${dente}`)?.value || '';
       if (!salvo) return inp.value.trim() !== '';
       return inp.value.trim() !== String(salvo.descricao || '').trim() || Number(valor || 0) !== Number(salvo.valor || 0);
-    }).map((inp) => inp.id.slice('odDesc_'.length));
+    }).map((inp) => denteEscolhido[inp.id.slice('odDesc_'.length)] || inp.id.slice('odDesc_'.length));
     if (!procedimentosAtuais.length) {
       alert(naoSalvos.length
         ? `O orçamento ainda está vazio: os dentes ${naoSalvos.join(', ')} foram preenchidos no odontograma, mas não salvos.\n\nClique em "Salvar" em cada dente e depois imprima o orçamento.`
@@ -1271,8 +1323,8 @@
     };
     const itens = [...procedimentosAtuais]
       .sort((a, b) => {
-        const da = a.dente_fdi ? Number(a.dente_fdi) : Infinity;
-        const dbn = b.dente_fdi ? Number(b.dente_fdi) : Infinity;
+        const da = a.dente_fdi ? Number(posicaoDoDente(a.dente_fdi)) : Infinity;
+        const dbn = b.dente_fdi ? Number(posicaoDoDente(b.dente_fdi)) : Infinity;
         return da - dbn;
       })
       .map((p) => ({
@@ -1589,6 +1641,7 @@
     editarPaciente,
     excluirPaciente,
     focarDente,
+    escolherDente,
     salvarDente,
     salvarProcedimentoAdicional,
     excluirProcedimento,

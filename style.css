@@ -3327,6 +3327,13 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
 
 .paciente-indicadores { color: var(--petrol-700); }
 
+/* Lista de pacientes: busca no topo, filtros e cadastro em botões */
+.lista-pacientes-topo { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.lista-pacientes-topo .filtro-busca { flex: 1 1 260px; font-size: 1rem; padding: 11px 14px; }
+#cardCadastroPaciente.fechado { display: none; }
+/* Consultório: a visão "Cadastro" é o próprio formulário, sempre aberto */
+body.modo-consultorio:not(.visao-prontuarios) #cardCadastroPaciente.fechado { display: block; }
+
 @media (max-width: 600px) {
   .filtros-pacientes { padding: 10px; }
   .filtro-linha select, .filtro-busca { flex-basis: 100%; }
@@ -4186,4 +4193,32 @@ table.tabela-cards#tabelaDocumentos td > .item-actions {
 @media (max-width: 768px) {
   /* Celular: a 3ª linha (situação + ×) some quando não há nada para mostrar */
   .tooth-plan-row .item-actions:has(.tooth-autosave:empty):not(:has(button:not(.hidden))) { display: none; }
+}
+
+/* ==================== PRONTUÁRIO: RESUMO E PLANEJAMENTO POR DENTE ==================== */
+.resumo-situacao { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+.resumo-situacao button {
+  text-align: left; cursor: pointer; background: var(--bg-page); border: 1px solid var(--border);
+  border-radius: 9px; padding: 12px 14px; font: inherit; color: var(--petrol-800);
+}
+.resumo-situacao button:hover, .resumo-situacao button:focus-visible { border-color: var(--turquoise-500); outline: none; }
+.resumo-situacao small { display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; opacity: 0.8; margin-bottom: 2px; }
+.resumo-situacao strong { font-size: 1.05rem; }
+
+.plano-dentes { background: var(--bg-page); border: 1px solid var(--border); border-radius: 9px; padding: 12px; margin: 14px 0 18px; }
+.plano-dentes h4 {
+  display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px;
+  font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.9rem; color: var(--petrol-800);
+  margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border);
+}
+.plano-dentes h4 .hint { font-weight: 500; }
+.plano-vazio { padding: 8px 4px; }
+.linha-utilizada { display: grid; grid-template-columns: 62px 1fr auto; gap: 8px; align-items: center; margin-bottom: 6px; font-size: 0.84rem; color: var(--text-muted); }
+.linha-utilizada .tooth-badge { background: #94a3b8; color: var(--white); font-weight: 700; font-size: 0.78rem; text-align: center; padding: 6px 4px; border-radius: 6px; }
+.tooth-plan-row.linha-nova { animation: linhaNovaDente 1.6s ease; border-radius: 6px; }
+@keyframes linhaNovaDente { from { background: var(--turquoise-50); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .tooth-plan-row.linha-nova { animation: none; } }
+@media (max-width: 640px) {
+  .linha-utilizada { grid-template-columns: 60px 1fr; }
+  .linha-utilizada .status-tag { grid-column: 2; justify-self: start; }
 }

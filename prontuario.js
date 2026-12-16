@@ -262,6 +262,45 @@
       renderizarListaPacientes();
     });
     atualizarChipsMeses();
+    document.getElementById('btnFiltrosPac')?.addEventListener('click', () => {
+      const aberto = raiz.classList.toggle('hidden') === false;
+      document.getElementById('btnFiltrosPac').setAttribute('aria-expanded', String(aberto));
+      atualizarBotaoFiltros();
+    });
+  }
+
+  // Botão "Filtros": destaca quando o painel está aberto e mostra quantos filtros estão ligados
+  function atualizarBotaoFiltros() {
+    const btn = document.getElementById('btnFiltrosPac');
+    const texto = document.getElementById('btnFiltrosPacTexto');
+    const raiz = document.getElementById('filtrosPacientes');
+    if (!btn || !texto || !raiz) return;
+    const f = lerFiltrosPac();
+    const gestao = window.sessaoAtual?.perfil !== 'Profissional';
+    const ativos = [
+      f.especialidade, f.meses, f.orcamentoAberto, f.semRetorno,
+      gestao && f.pendenciaFinanceira, gestao && f.cadastroPendente, gestao && f.exclusaoPendente
+    ].filter(Boolean).length;
+    texto.textContent = ativos ? `Filtros (${ativos})` : 'Filtros';
+    const aberto = !raiz.classList.contains('hidden');
+    btn.classList.toggle('btn-primary', aberto || ativos > 0);
+    btn.classList.toggle('btn-outline', !(aberto || ativos > 0));
+  }
+
+  // Formulário de cadastro: fica fechado e abre pelo botão "Novo paciente" ou por "Editar"
+  function abrirFormPaciente() {
+    const card = document.getElementById('cardCadastroPaciente');
+    if (!card) return;
+    card.classList.remove('fechado');
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => document.getElementById('pacNome')?.focus({ preventScroll: true }), 300);
+  }
+
+  function novoPaciente() {
+    resetarFormPaciente();
+    // Consultório: o cadastro fica na visão "Cadastro"
+    if (document.body.classList.contains('visao-prontuarios')) window.ConsultorioModule?.definirVisaoPacientes('');
+    abrirFormPaciente();
   }
 
   // ==================== WHATSAPP (somente Recepção e Administração) ====================
@@ -456,6 +495,7 @@
     });
 
     document.getElementById('btnCancelarEditPaciente')?.addEventListener('click', resetarFormPaciente);
+    document.getElementById('btnNovoPaciente')?.addEventListener('click', novoPaciente);
     document.getElementById('buscaPaciente')?.addEventListener('input', renderizarListaPacientes);
 
     // Voltar e Editar a partir do Prontuário
@@ -482,6 +522,10 @@
         if (btn.classList.contains('active')) return;
         comTransicao(() => ativarSubAba(btn.dataset.subtab));
       });
+    });
+    // Cartões do Resumo levam à aba correspondente
+    document.querySelectorAll('[data-ir-subtab]').forEach((btn) => {
+      btn.addEventListener('click', () => comTransicao(() => ativarSubAba(btn.dataset.irSubtab)));
     });
 
     // Procedimento Adicional (sem dente específico)
@@ -724,9 +768,8 @@
     atualizarCamposResponsavel();
     atualizarAvisoPendente(null);
     aplicarPermissoesFormPaciente();
-    document.getElementById('tituloFormPaciente').innerHTML =
-      '<i data-lucide="user-plus"></i> Cadastrar Novo Paciente &amp; Anamnese';
-    document.getElementById('btnCancelarEditPaciente')?.classList.add('hidden');
+    document.getElementById('tituloFormPaciente').innerHTML = '<i data-lucide="user-plus"></i> Novo paciente';
+    document.getElementById('cardCadastroPaciente')?.classList.add('fechado');
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
@@ -810,6 +853,9 @@
       limiteLista = LOTE_LISTA; // nova busca/filtro: volta ao começo da lista
     }
     const filtrados = todos.filter((p) => pacientePassaFiltros(p, f, gestao));
+    atualizarBotaoFiltros();
+    // Profissional não cadastra paciente novo (só edita a anamnese)
+    document.getElementById('btnNovoPaciente')?.classList.toggle('hidden', isProf);
     const cont = document.getElementById('contadorPacientesFiltro');
     if (cont) cont.textContent = filtrados.length === todos.length ? `${todos.length} paciente(s)` : `${filtrados.length} de ${todos.length} paciente(s)`;
 
@@ -901,7 +947,7 @@
 
     // Consultório: o formulário de cadastro fica na visão "Pacientes"
     if (document.body.classList.contains('visao-prontuarios')) window.ConsultorioModule?.definirVisaoPacientes('');
-    document.getElementById('cardCadastroPaciente')?.classList.remove('hidden');
+    document.getElementById('cardCadastroPaciente')?.classList.remove('hidden', 'fechado');
     document.getElementById('pacEditId').value = p.id;
     document.getElementById('pacNome').value = p.nome || '';
     document.getElementById('pacCpf').value = p.cpf || '';
@@ -922,10 +968,9 @@
     document.getElementById('pacObsAnamnese').value = p.observacoes_anamnese || '';
 
     document.getElementById('tituloFormPaciente').innerHTML =
-      `<i data-lucide="edit-3"></i> Editando Cadastro &amp; Anamnese — ${window.escapeHTML(p.nome)}`;
-    document.getElementById('btnCancelarEditPaciente')?.classList.remove('hidden');
+      `<i data-lucide="edit-3"></i> Editando cadastro e anamnese — ${window.escapeHTML(p.nome)}`;
     if (typeof lucide !== 'undefined') lucide.createIcons();
-    document.getElementById('cardCadastroPaciente')?.scrollIntoView({ behavior: 'smooth' });
+    abrirFormPaciente();
   }
 
   async function excluirPaciente(pacienteId, nomePaciente) {
@@ -987,7 +1032,7 @@
     const evolData = document.getElementById('evolData');
     if (evolData && !evolData.value) evolData.value = window.hojeISO();
 
-    ativarSubAba('geral');
+    ativarSubAba('resumo');
     renderizarAnamnese(pac);
     await carregarDadosProntuario(pacienteId);
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -1053,6 +1098,9 @@
   //   e a linha fica livre para um novo procedimento no mesmo dente.
   const ESPERA_AUTOSAVE = 800;
   const linhasDente = {}; // pos -> { procId, gravado, timer, fila, enviado }
+  // O planejamento mostra só as posições com procedimento; as outras aparecem ao clicar no dente
+  const dentesAbertos = new Set();
+  const ORDEM_DENTES = [...ARCADA_SUP, ...ARCADA_INF];
 
   function estadoLinha(pos) {
     if (!linhasDente[pos]) linhasDente[pos] = { procId: null, gravado: false, timer: null, fila: Promise.resolve(), enviado: '' };
@@ -1103,12 +1151,71 @@
     if (infEl) infEl.innerHTML = renderArcada(ARCADA_INF);
   }
 
+  // Uma linha do planejamento (posição "num"): o vínculo com o item do orçamento é o mesmo de antes
+  function linhaDenteHTML(num, daLinha, daArcada) {
+    const reg = daLinha[num];
+    const ultimoUtilizado = !reg && daArcada[num] && Number(daArcada[num].utilizado) === 1 ? daArcada[num] : null;
+    // Vínculo da linha com o item do orçamento (o servidor é a referência ao redesenhar)
+    const est = estadoLinha(num);
+    if (!est.timer) {
+      est.procId = reg ? reg.id : null;
+      est.gravado = Boolean(reg);
+      est.enviado = reg
+        ? assinaturaLinha({ dente: String(reg.dente_fdi), descricao: reg.descricao, valor: Number(reg.valor || 0), status: reg.status })
+        : '';
+    }
+    const desc = reg ? reg.descricao : '';
+    const val = reg ? Number(reg.valor || 0) : '';
+    const st = reg ? reg.status : 'Pendente';
+    const dec = deciduoDe(num);
+    const escolhido = denteEscolhido[num] || num;
+    const badge = dec
+      ? `<span class="tooth-badge tooth-badge-duplo" title="Escolha o dente: permanente (${num}) ou decíduo (${dec})">` +
+        `<button type="button" id="odDente_${num}_${num}" class="${escolhido === num ? 'ativo' : ''}" onclick="ProntuarioModule.escolherDente('${num}', '${num}')">${num}</button>` +
+        `<span class="sep">/</span>` +
+        `<button type="button" id="odDente_${num}_${dec}" class="${escolhido === dec ? 'ativo' : ''}" onclick="ProntuarioModule.escolherDente('${num}', '${dec}')">${dec}</button>` +
+        `</span>`
+      : `<span class="tooth-badge">${num}</span>`;
+    const dicaUtilizado = ultimoUtilizado
+      ? ` title="${window.escapeHTML(`Último no dente ${ultimoUtilizado.dente_fdi}: ${ultimoUtilizado.descricao} (utilizado em ${fmtDataBR(ultimoUtilizado.data_utilizacao)}). Digite para orçar um novo procedimento.`)}"`
+      : '';
+
+    return `
+      <div class="tooth-plan-row" id="toothRow_${num}" data-pos="${num}">
+        ${badge}
+        <input type="text" id="odDesc_${num}" value="${window.escapeHTML(desc)}" placeholder="O que fazer no dente ${escolhido}..." autocomplete="off"${dicaUtilizado} />
+        <input type="number" id="odVal_${num}" step="0.01" min="0" value="${val}" placeholder="R$ 0,00" />
+        <select id="odStatus_${num}">
+          <option value="Pendente" ${st === 'Pendente' ? 'selected' : ''}>Pendente</option>
+          <option value="Em andamento" ${st === 'Em andamento' ? 'selected' : ''}>Em andamento</option>
+          <option value="Realizado" ${st === 'Realizado' ? 'selected' : ''}>Realizado</option>
+        </select>
+        <div class="item-actions">
+          <span class="tooth-autosave" id="odInfo_${num}" aria-live="polite">${ultimoUtilizado ? '✓ utilizado' : ''}</span>
+          <button type="button" id="odDel_${num}" class="btn-danger-sm${reg ? '' : ' hidden'}" title="Tirar do orçamento" onclick="ProntuarioModule.limparDente('${num}')">×</button>
+        </div>
+      </div>`;
+  }
+
+  // Dente cujo último procedimento já foi utilizado: aparece só como registro (clique no dente para orçar outro)
+  function linhaUtilizadaHTML(num, p) {
+    return `
+      <div class="linha-utilizada" id="toothUsado_${num}" data-pos="${num}">
+        <span class="tooth-badge">${window.escapeHTML(p.dente_fdi)}</span>
+        <span>${window.escapeHTML(p.descricao)} · ${window.fmtBRL(p.valor_utilizado || p.valor)}</span>
+        <span class="status-tag realizado">✓ Utilizado${p.data_utilizacao ? ` em ${fmtDataBR(p.data_utilizacao)}` : ''}</span>
+      </div>`;
+  }
+
+  const PLANO_VAZIO = '<p class="plano-vazio hint">Nenhum procedimento planejado. Clique em um dente acima para começar.</p>';
+
   function renderizarOdontograma() {
     const { daLinha, daArcada } = mapasDoOdontograma();
     // Escolhas de linhas e vínculos valem só para o paciente aberto
     if (pacienteDasEscolhas !== pacienteAtualId) {
       Object.keys(denteEscolhido).forEach((k) => delete denteEscolhido[k]);
       Object.keys(linhasDente).forEach((k) => delete linhasDente[k]);
+      dentesAbertos.clear();
       pacienteDasEscolhas = pacienteAtualId;
     }
     Object.entries(daArcada).forEach(([pos, p]) => { denteEscolhido[pos] = String(p.dente_fdi); });
@@ -1116,58 +1223,15 @@
 
     renderizarArcadas();
 
+    // Planejamento: só as posições com procedimento (ou abertas com clique no dente)
     const quadContainer = document.getElementById('odontoQuadrantes');
     if (quadContainer) {
-      quadContainer.innerHTML = QUADRANTES_FDI.map((q) => {
-        const linhas = q.dentes
-          .map((num) => {
-            const reg = daLinha[num];
-            const ultimoUtilizado = !reg && daArcada[num] && Number(daArcada[num].utilizado) === 1 ? daArcada[num] : null;
-            // Vínculo da linha com o item do orçamento (o servidor é a referência ao redesenhar)
-            const est = estadoLinha(num);
-            if (!est.timer) {
-              est.procId = reg ? reg.id : null;
-              est.gravado = Boolean(reg);
-              est.enviado = reg
-                ? assinaturaLinha({ dente: String(reg.dente_fdi), descricao: reg.descricao, valor: Number(reg.valor || 0), status: reg.status })
-                : '';
-            }
-            const desc = reg ? reg.descricao : '';
-            const val = reg ? Number(reg.valor || 0) : '';
-            const st = reg ? reg.status : 'Pendente';
-            const dec = deciduoDe(num);
-            const escolhido = denteEscolhido[num] || num;
-            const badge = dec
-              ? `<span class="tooth-badge tooth-badge-duplo" title="Escolha o dente: permanente (${num}) ou decíduo (${dec})">` +
-                `<button type="button" id="odDente_${num}_${num}" class="${escolhido === num ? 'ativo' : ''}" onclick="ProntuarioModule.escolherDente('${num}', '${num}')">${num}</button>` +
-                `<span class="sep">/</span>` +
-                `<button type="button" id="odDente_${num}_${dec}" class="${escolhido === dec ? 'ativo' : ''}" onclick="ProntuarioModule.escolherDente('${num}', '${dec}')">${dec}</button>` +
-                `</span>`
-              : `<span class="tooth-badge">${num}</span>`;
-            const dicaUtilizado = ultimoUtilizado
-              ? ` title="${window.escapeHTML(`Último no dente ${ultimoUtilizado.dente_fdi}: ${ultimoUtilizado.descricao} (utilizado em ${fmtDataBR(ultimoUtilizado.data_utilizacao)}). Digite para orçar um novo procedimento.`)}"`
-              : '';
-
-            return `
-              <div class="tooth-plan-row" id="toothRow_${num}">
-                ${badge}
-                <input type="text" id="odDesc_${num}" value="${window.escapeHTML(desc)}" placeholder="O que fazer no dente ${escolhido}..." autocomplete="off"${dicaUtilizado} />
-                <input type="number" id="odVal_${num}" step="0.01" min="0" value="${val}" placeholder="R$ 0,00" />
-                <select id="odStatus_${num}">
-                  <option value="Pendente" ${st === 'Pendente' ? 'selected' : ''}>Pendente</option>
-                  <option value="Em andamento" ${st === 'Em andamento' ? 'selected' : ''}>Em andamento</option>
-                  <option value="Realizado" ${st === 'Realizado' ? 'selected' : ''}>Realizado</option>
-                </select>
-                <div class="item-actions">
-                  <span class="tooth-autosave" id="odInfo_${num}" aria-live="polite">${ultimoUtilizado ? '✓ utilizado' : ''}</span>
-                  <button type="button" id="odDel_${num}" class="btn-danger-sm${reg ? '' : ' hidden'}" title="Tirar do orçamento" onclick="ProntuarioModule.limparDente('${num}')">×</button>
-                </div>
-              </div>`;
-          })
-          .join('');
-
-        return `<div class="quadrante-box"><h4>${q.titulo}</h4>${linhas}</div>`;
+      const linhasHtml = ORDEM_DENTES.map((num) => {
+        if (daLinha[num] || dentesAbertos.has(num)) return linhaDenteHTML(num, daLinha, daArcada);
+        const usado = daArcada[num] && Number(daArcada[num].utilizado) === 1 ? daArcada[num] : null;
+        return usado ? linhaUtilizadaHTML(num, usado) : '';
       }).join('');
+      quadContainer.innerHTML = linhasHtml || PLANO_VAZIO;
     }
 
     // Procedimentos Adicionais (dente_fdi == null)
@@ -1201,11 +1265,31 @@
     }
   }
 
+  // Clique no dente: abre a linha dele no planejamento (se ainda não estiver lá) e põe o cursor nela
   function focarDente(num) {
-    const inp = document.getElementById(`odDesc_${num}`);
+    let inp = document.getElementById(`odDesc_${num}`);
+    if (!inp) {
+      const lista = document.getElementById('odontoQuadrantes');
+      if (!lista) return;
+      dentesAbertos.add(num);
+      const { daLinha, daArcada } = mapasDoOdontograma();
+      const tmp = document.createElement('div');
+      tmp.innerHTML = linhaDenteHTML(num, daLinha, daArcada).trim();
+      const linha = tmp.firstElementChild;
+      linha.classList.add('linha-nova');
+      lista.querySelector('.plano-vazio')?.remove();
+      const usado = document.getElementById(`toothUsado_${num}`);
+      if (usado) usado.replaceWith(linha);
+      else {
+        const idx = ORDEM_DENTES.indexOf(num);
+        const depois = [...lista.children].find((el) => ORDEM_DENTES.indexOf(el.dataset.pos) > idx);
+        lista.insertBefore(linha, depois || null);
+      }
+      inp = document.getElementById(`odDesc_${num}`);
+    }
     if (inp) {
       inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      inp.focus();
+      inp.focus({ preventScroll: true });
     }
   }
 
@@ -1354,6 +1438,12 @@
     const val = document.getElementById(`odVal_${pos}`);
     if (val) val.value = '';
     agendarSalvarDente(pos, 0);
+    // Depois de tirar do orçamento, a linha sai do planejamento
+    dentesAbertos.delete(pos);
+    const pac = pacienteAtualId;
+    linhasDente[pos].fila.then(() => salvarTodosOsDentes()).then(() => {
+      if (pac === pacienteAtualId && !document.getElementById(`odDesc_${pos}`)?.value.trim()) renderizarOdontograma();
+    });
   }
 
   // Compatibilidade com chamadas antigas (botão "Salvar" da linha)
@@ -1436,6 +1526,7 @@
     elSaldo.className = saldoDisponivel >= 0 ? 'text-success' : 'text-danger';
 
     document.getElementById('orcValorDevido').textContent = window.fmtBRL(valorAindaDevido);
+    renderizarSituacao();
 
     // Permissões: Profissional não registra/exclui pagamentos financeiros
     const isProf = window.sessaoAtual?.perfil === 'Profissional';
@@ -1652,7 +1743,20 @@
   }
   const podeExcluirEvolucao = () => window.sessaoAtual?.perfil === 'Administração';
 
+  // Resumo: o que falta fazer, quanto falta pagar e a última evolução
+  function renderizarSituacao() {
+    const aFazer = procedimentosAtuais.filter((p) => Number(p.utilizado) !== 1 && p.status !== 'Realizado').length;
+    const totalOrcado = procedimentosAtuais.reduce((s, p) => s + (Number(p.valor) || 0), 0);
+    const totalPago = pagamentosAtuais.reduce((s, p) => s + (Number(p.valor) || 0), 0);
+    const ultima = evolucoesAtuais.map((e) => String(e.data_atendimento || '')).filter(Boolean).sort().pop();
+    const el = (id) => document.getElementById(id);
+    if (el('resumoAFazer')) el('resumoAFazer').textContent = aFazer ? `${aFazer} ${aFazer === 1 ? 'procedimento' : 'procedimentos'}` : 'Nenhum';
+    if (el('resumoFaltaPagar')) el('resumoFaltaPagar').textContent = window.fmtBRL(Math.max(0, totalOrcado - totalPago));
+    if (el('resumoUltimaEvolucao')) el('resumoUltimaEvolucao').textContent = ultima ? fmtDataBR(ultima) : 'Nenhuma';
+  }
+
   function renderizarEvolucoes() {
+    renderizarSituacao();
     const container = document.getElementById('listaEvolucoesContainer');
     if (!container) return;
 

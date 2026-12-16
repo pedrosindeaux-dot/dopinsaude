@@ -371,6 +371,116 @@
     rodapeAssinatura(f, c.data, c.profissional, 1);
   }
 
+  // ---------- Solicitações (radiografia, tomografia e em branco) ----------
+  const TITULOS_SOLICITACAO = {
+    solicitacao_radiografia: 'SOLICITAÇÃO DE EXAME RADIOGRÁFICO',
+    solicitacao_tomografia: 'SOLICITAÇÃO DE TOMOGRAFIA COMPUTADORIZADA',
+    solicitacao_livre: 'SOLICITAÇÃO'
+  };
+
+  function subtitulo(f, str) {
+    garantir(f, 30);
+    f.y += 22;
+    texto(f.doc, f.pi, f.x, f.y, str, 11, true, COR.petroleo);
+    f.y += 4;
+  }
+
+  function montarSolicitacao(doc, tipo, c) {
+    const m = 50;
+    const x = m, w = doc.W - 2 * m;
+    const topoConteudo = cabecalho(doc, 0, x, m, w, c.cabecalho || {}, 1);
+    const f = criarFluxo(doc, x, w, m, doc.H - m);
+    f.y = topoConteudo;
+    const titulo = tipo === 'solicitacao_livre' && c.assunto
+      ? String(c.assunto).toUpperCase()
+      : (TITULOS_SOLICITACAO[tipo] || 'SOLICITAÇÃO');
+    for (const l of quebrar(titulo, 13, w, true)) {
+      garantir(f, 13 * 2);
+      f.y += 13 * 1.7;
+      desenharLinhaRuns(doc, f.pi, x, f.y, l, 13, COR.petroleo, 'center', w);
+    }
+    f.y += 16;
+    const pac = c.paciente || {};
+    const prof = c.profissional || {};
+
+    if (tipo === 'solicitacao_tomografia') {
+      // Dois quadros lado a lado: profissional e paciente
+      const gap = 12, wq = (w - gap) / 2, pad = 10, tt = 9.5;
+      const montar = (rotulo, linhas) => {
+        const ls = [];
+        linhas.filter((l) => l.t).forEach((l) => quebrar(l.t, tt, wq - 2 * pad, l.b).forEach((q) => ls.push({ q, b: l.b })));
+        return { rotulo, ls };
+      };
+      const quadros = [
+        montar('PROFISSIONAL SOLICITANTE', [
+          { t: [prof.nome, prof.cro].filter(Boolean).join(' — '), b: true },
+          { t: prof.telefone ? `Tel.: ${prof.telefone}` : '' },
+          { t: prof.email ? `E-mail: ${prof.email}` : '' }
+        ]),
+        montar('PACIENTE', [
+          { t: pac.nome || '', b: true },
+          { t: pac.telefone ? `Tel.: ${pac.telefone}` : '' },
+          { t: pac.email ? `E-mail: ${pac.email}` : '' }
+        ])
+      ];
+      const altQ = Math.max(...quadros.map((q) => q.ls.length)) * tt * 1.4 + 8 * 1.3 + 2 * pad + 4;
+      garantir(f, altQ);
+      quadros.forEach((q, i) => {
+        const qx = x + i * (wq + gap);
+        retangulo(doc, f.pi, qx, f.y, wq, altQ, { preenchimento: COR.fundo, contorno: COR.borda });
+        let cy = f.y + pad + 8;
+        texto(doc, f.pi, qx + pad, cy, q.rotulo, 8, true, COR.turquesa);
+        cy += 4;
+        q.ls.forEach(({ q: l }) => {
+          cy += tt * 1.4;
+          desenharLinhaRuns(doc, f.pi, qx + pad, cy, l, tt, COR.texto);
+        });
+      });
+      f.y += altQ;
+
+      subtitulo(f, 'Motivo do exame');
+      paragrafo(f, [{ t: c.motivo || '' }], 11, { entre: 1.6 });
+
+      subtitulo(f, 'Tomografia Cone Beam');
+      const cb = c.coneBeam || {};
+      const marcadas = cb.regioes || [];
+      const opcoes = cb.opcoes || ['Zigomático', 'Maxila', 'Mandíbula', 'Unitário/Segmento (até 4 elementos)'];
+      const lado = 11;
+      opcoes.forEach((o) => {
+        garantir(f, 22);
+        f.y += 8;
+        retangulo(doc, f.pi, x, f.y, lado, lado, { contorno: COR.petroleo, esp: 1 });
+        if (marcadas.includes(o)) {
+          linha(doc, f.pi, x + 2.5, f.y + 2.5, x + lado - 2.5, f.y + lado - 2.5, 1.4, COR.petroleo);
+          linha(doc, f.pi, x + lado - 2.5, f.y + 2.5, x + 2.5, f.y + lado - 2.5, 1.4, COR.petroleo);
+        }
+        texto(doc, f.pi, x + lado + 8, f.y + lado - 2, o, 11, marcadas.includes(o), COR.texto);
+        f.y += lado + 4;
+      });
+      if (cb.dentes) {
+        f.y += 6;
+        paragrafo(f, [{ t: 'Dentes / região: ', b: true }, { t: cb.dentes }], 11, { entre: 1.6 });
+      }
+    } else {
+      // Quadro do paciente (como no receituário)
+      const linhaPac = [{ t: 'Paciente: ', b: true }, { t: pac.nome || '' }];
+      if (pac.cpf) linhaPac.push({ t: '  |  ' }, { t: 'CPF: ', b: true }, { t: pac.cpf });
+      const lp = quebrarRuns(linhaPac, 10, w - 20);
+      const altP = lp.length * 14 + 14;
+      garantir(f, altP);
+      retangulo(doc, f.pi, x, f.y, w, altP, { preenchimento: COR.fundo, contorno: COR.borda });
+      lp.forEach((l, i) => desenharLinhaRuns(doc, f.pi, x + 10, f.y + 7 + (i + 1) * 14 - 4, l, 10, COR.texto));
+      f.y += altP + 10;
+      if (tipo === 'solicitacao_radiografia') {
+        paragrafo(f, [{ t: 'Solicito o(s) seguinte(s) exame(s) radiográfico(s):' }], 11, { entre: 1.6 });
+        f.y += 4;
+      }
+      paragrafo(f, [{ t: c.texto || '' }], 11.5, { entre: 1.65 });
+    }
+    f.y += 24;
+    rodapeAssinatura(f, c.data, prof, 1);
+  }
+
   // ---------- Receituário (comum = 1 folha retrato; especial = 2 vias lado a lado) ----------
   function montarReceitaColuna(doc, c, x, w, topo, base, via, escala) {
     const f = criarFluxo(doc, x, w, topo, base);
@@ -666,6 +776,7 @@
     }
     if (tipo === 'atestado' || tipo === 'declaracao') montarAtestado(doc, tipo, conteudo || {});
     else if (tipo === 'orcamento') montarOrcamento(doc, conteudo || {});
+    else if (String(tipo).startsWith('solicitacao_')) montarSolicitacao(doc, tipo, conteudo || {});
     else montarReceita(doc, tipo, conteudo || {});
     return serializar(doc);
   }

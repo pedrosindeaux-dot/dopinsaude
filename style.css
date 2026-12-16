@@ -4096,3 +4096,32 @@ body.modo-consultorio:not(.visao-prontuarios) #cardListaPacientes { display: non
 table.tabela-cards#tabelaDocumentos td > .item-actions {
   justify-content: flex-end;
 }
+
+/* ==================== SOLICITAÇÕES (Radiografias, Tomografia, Em Branco) ==================== */
+.sol-secao { margin: 6px 0 -4px; padding-top: 10px; border-top: 1px solid var(--border); font-family: 'Plus Jakarta Sans', sans-serif; font-size: 0.92rem; color: var(--petrol-800); }
+.sol-secao:first-child { border-top: none; padding-top: 0; }
+.sol-atalhos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.sol-atalho { border: 1px solid var(--border); background: var(--turquoise-50); color: var(--turquoise-600); border-radius: 999px; padding: 5px 11px; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.sol-atalho:hover { border-color: var(--turquoise-500); }
+.sol-regioes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 16px; padding: 12px 14px; background: var(--bg-page); border: 1px solid var(--border); border-radius: 9px; }
+.sol-regiao span { font-size: 0.9rem; }
+.sol-dentes { margin-top: 10px; padding: 10px 14px; border: 1px dashed var(--border); border-radius: 9px; opacity: 0.75; transition: border-color 0.15s, background 0.15s, opacity 0.15s; }
+.sol-dentes label { display: block; font-size: 0.84rem; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+.sol-dentes.ativo { opacity: 1; border-style: solid; border-color: var(--turquoise-500); background: var(--turquoise-50); }
+.sol-dentes.ativo label { color: var(--petrol-800); }
+.sol-aviso-erro { color: var(--danger); font-weight: 600; }
+
+/* Impressão / visualização das solicitações */
+.doc-print-root .sol-dados { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.doc-print-root .sol-dados > div { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 14px; font-size: 0.9rem; }
+.doc-print-root .sol-dados h4 { margin: 0 0 4px; font-size: 0.78rem; color: #0d9488; text-transform: uppercase; letter-spacing: 0.4px; }
+.doc-print-root .sol-dados p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.doc-print-root .sol-subtitulo { margin: 18px 0 6px; color: #06283d; font-size: 0.95rem; }
+.doc-print-root .sol-texto { font-size: 0.98rem; line-height: 1.7; margin: 0 0 8px; }
+.doc-print-root .sol-texto-livre { margin-top: 12px; min-height: 120px; overflow-wrap: anywhere; }
+.doc-print-root .sol-checklist { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; font-size: 0.95rem; }
+.doc-print-root .sol-checklist li { display: flex; align-items: center; gap: 8px; }
+.doc-print-root .sol-caixa { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border: 1.5px solid #06283d; border-radius: 3px; font-size: 0.75rem; font-weight: 700; color: #06283d; flex: 0 0 auto; }
+@media screen and (max-width: 760px) {
+  .doc-print-root .sol-dados, .doc-print-root .sol-checklist { grid-template-columns: 1fr; }
+}

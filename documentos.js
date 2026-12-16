@@ -1,4 +1,4 @@
-// ==================== MÓDULO: ATESTADOS, DECLARAÇÕES E RECEITUÁRIOS (COMUM + 2 VIAS) ====================
+// ==================== MÓDULO: DOCUMENTOS (ATESTADOS, DECLARAÇÕES, RECEITUÁRIOS) E SOLICITAÇÕES ====================
 (function () {
   let pacienteAtual = null;
   let abaDocAtiva = 'atestados';
@@ -483,23 +483,24 @@
   }
 
   // ==================== 4. HISTÓRICO IMUTÁVEL DE DOCUMENTOS EMITIDOS ====================
-  function renderHistorico(el) {
-    if (historicoEmitidos.length === 0) {
-      el.innerHTML = '<div class="card" style="box-shadow:none;"><p class="hint">Nenhum documento emitido para este paciente ainda.</p></div>';
+  function renderHistorico(el, { soSolicitacoes = false } = {}) {
+    const lista = soSolicitacoes ? historicoEmitidos.filter((d) => ehSolicitacao(d.tipo)) : historicoEmitidos;
+    if (lista.length === 0) {
+      el.innerHTML = `<div class="card" style="box-shadow:none;"><p class="hint">${soSolicitacoes ? 'Nenhuma solicitação emitida para este paciente ainda.' : 'Nenhum documento emitido para este paciente ainda.'}</p></div>`;
       return;
     }
 
     el.innerHTML = `
       <div class="card" style="box-shadow:none; background:var(--white);">
         <div class="card-header">
-          <h3><i data-lucide="history"></i> Histórico de Documentos Emitidos (Preservado)</h3>
-          <span class="hint">Alterações ou exclusões no Banco de Medicamentos não modificam receitas já emitidas.</span>
+          <h3><i data-lucide="history"></i> ${soSolicitacoes ? 'Solicitações Emitidas' : 'Histórico de Documentos Emitidos (Preservado)'}</h3>
+          <span class="hint">${soSolicitacoes ? 'Também aparecem no Histórico Emitido da aba Documentos.' : 'Alterações ou exclusões no Banco de Medicamentos não modificam receitas já emitidas.'}</span>
         </div>
         <div class="table-responsive">
           <table>
             <thead><tr><th>Data Emissão</th><th>Documento</th><th>Ação</th></tr></thead>
             <tbody>
-              ${historicoEmitidos
+              ${lista
                 .map(
                   (d) => `
                 <tr>
@@ -526,7 +527,422 @@
     }
   }
 
-  // ==================== MOTOR DE IMPRESSÃO / PDF COM LOGO DO R2 ====================
+  // ==================== SOLICITAÇÕES (RADIOGRAFIAS, TOMOGRAFIA E EM BRANCO) ====================
+  // Aba própria no prontuário (ao lado de "Documentos"). Usa o mesmo fluxo de emissão:
+  // salva no histórico de documentos emitidos, abre a visualização e imprime / gera o PDF.
+  let abaSolAtiva = 'radiografia';
+  const rascunhoSol = {}; // texto digitado em cada formulário, mantido ao trocar de aba
+  let rascunhoPacienteId = null;
+
+  const TIPOS_SOLICITACAO = {
+    solicitacao_radiografia: { titulo: 'Solicitação de Radiografia', impresso: 'SOLICITAÇÃO DE EXAME RADIOGRÁFICO' },
+    solicitacao_tomografia: { titulo: 'Solicitação de Tomografia', impresso: 'SOLICITAÇÃO DE TOMOGRAFIA COMPUTADORIZADA' },
+    solicitacao_livre: { titulo: 'Solicitação', impresso: 'SOLICITAÇÃO' }
+  };
+  const ehSolicitacao = (tipo) => Object.prototype.hasOwnProperty.call(TIPOS_SOLICITACAO, tipo);
+
+  const REGIOES_CONE_BEAM = [
+    { id: 'zigomatico', nome: 'Zigomático' },
+    { id: 'maxila', nome: 'Maxila' },
+    { id: 'mandibula', nome: 'Mandíbula' },
+    { id: 'unitario', nome: 'Unitário/Segmento (até 4 elementos)' }
+  ];
+
+  const ATALHOS_RADIOGRAFIA = [
+    'Radiografia panorâmica',
+    'Radiografia periapical',
+    'Radiografia interproximal (bite-wing)',
+    'Radiografia oclusal',
+    'Telerradiografia lateral',
+    'Documentação ortodôntica'
+  ];
+
+  // Máscara de telefone: (85) 99999-9999 / (85) 3333-3333
+  function mascararTelefone(v) {
+    const d = String(v || '').replace(/\D/g, '').slice(0, 11);
+    if (!d) return '';
+    if (d.length <= 2) return `(${d}`;
+    if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+    if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  }
+
+  async function renderizarSolicitacoes(pac) {
+    pacienteAtual = pac;
+    const container = document.getElementById('areaSolicitacoes');
+    if (!container || !pac) return;
+    if (rascunhoPacienteId !== pac.id) {
+      Object.keys(rascunhoSol).forEach((k) => delete rascunhoSol[k]);
+      rascunhoPacienteId = pac.id;
+    }
+    const emitir = podeEmitir();
+    if (!emitir) abaSolAtiva = 'historico';
+
+    const botao = (id, icone, rotulo) => `
+      <button type="button" class="subtab-btn ${abaSolAtiva === id ? 'active' : ''}" onclick="DocumentosModule.trocarAbaSolicitacao('${id}')">
+        <i data-lucide="${icone}"></i> ${rotulo}
+      </button>`;
+
+    container.innerHTML = `
+      <div class="prontuario-subnav" style="margin-bottom:14px;">
+        ${emitir ? botao('radiografia', 'scan-line', 'Radiografias') + botao('tomografia', 'scan', 'Tomografia') + botao('livre', 'file-pen-line', 'Solicitação em Branco') : ''}
+        ${botao('historico', 'history', 'Solicitações Emitidas')}
+      </div>
+      ${emitir ? '' : '<p class="hint" style="margin-bottom:12px;">As solicitações de exames são emitidas pelo profissional. Aqui você pode visualizar e imprimir as que já foram emitidas.</p>'}
+      <div id="solPainelConteudo"></div>
+    `;
+
+    await carregarHistorico(pac.id);
+    const el = document.getElementById('solPainelConteudo');
+    if (!el) return;
+    if (abaSolAtiva === 'radiografia') renderSolRadiografia(el);
+    else if (abaSolAtiva === 'tomografia') renderSolTomografia(el);
+    else if (abaSolAtiva === 'livre') renderSolLivre(el);
+    else renderHistorico(el, { soSolicitacoes: true });
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+
+  function trocarAbaSolicitacao(nova) {
+    abaSolAtiva = podeEmitir() ? nova : 'historico';
+    if (pacienteAtual) renderizarSolicitacoes(pacienteAtual);
+  }
+
+  // Valor do rascunho, ou o padrão (dados do cadastro / do profissional)
+  const rasc = (chave, padrao = '') => (rascunhoSol[chave] !== undefined ? rascunhoSol[chave] : padrao);
+
+  // Guarda o que for digitado (campos com data-rasc) para não perder ao trocar de aba
+  function ligarRascunho(form) {
+    form.querySelectorAll('[data-rasc]').forEach((campo) => {
+      const ev = campo.type === 'checkbox' ? 'change' : 'input';
+      campo.addEventListener(ev, () => {
+        rascunhoSol[campo.dataset.rasc] = campo.type === 'checkbox' ? campo.checked : campo.value;
+      });
+    });
+    form.querySelectorAll('input[type="tel"]').forEach((campo) => {
+      campo.addEventListener('input', () => {
+        campo.value = mascararTelefone(campo.value);
+        if (campo.dataset.rasc) rascunhoSol[campo.dataset.rasc] = campo.value;
+      });
+    });
+  }
+
+  // Campos do profissional e data, comuns às três solicitações
+  function camposProfissional(pref, { completo = false } = {}) {
+    const cab = dadosCabecalhoPadrao();
+    const esc = window.escapeHTML;
+    return `
+      <div class="form-group">
+        <label>Dentista solicitante *</label>
+        <input type="text" id="${pref}ProfNome" data-rasc="profNome" value="${esc(rasc('profNome', cab.profissionalNome))}" required />
+      </div>
+      <div class="form-group">
+        <label>CRO *</label>
+        <input type="text" id="${pref}ProfCro" data-rasc="profCro" value="${esc(rasc('profCro', cab.clinicaCro))}" placeholder="Ex: CRO-CE 12345" required />
+      </div>
+      ${completo ? `
+      <div class="form-group">
+        <label>E-mail do dentista</label>
+        <input type="email" id="${pref}ProfEmail" data-rasc="profEmail" value="${esc(rasc('profEmail', cab.clinicaEmail))}" placeholder="dentista@email.com" />
+      </div>
+      <div class="form-group">
+        <label>Telefone do dentista</label>
+        <input type="tel" id="${pref}ProfTel" data-rasc="profTel" inputmode="tel" value="${esc(rasc('profTel', mascararTelefone(cab.clinicaTelefone) || cab.clinicaTelefone))}" placeholder="(00) 00000-0000" />
+      </div>` : ''}
+      <div class="form-group">
+        <label>Data da solicitação *</label>
+        <input type="date" id="${pref}Data" data-rasc="data" value="${esc(rasc('data', window.hojeISO()))}" required />
+      </div>`;
+  }
+
+  function lerProfissional(pref) {
+    const v = (id) => document.getElementById(`${pref}${id}`)?.value.trim() || '';
+    return { nome: v('ProfNome'), cro: v('ProfCro'), email: v('ProfEmail'), telefone: v('ProfTel') };
+  }
+
+  function pacienteBase() {
+    return {
+      nome: pacienteAtual.nome,
+      cpf: pacienteAtual.cpf || '',
+      telefone: pacienteAtual.telefone || '',
+      email: pacienteAtual.email || ''
+    };
+  }
+
+  function botaoEmitirSol() {
+    return `
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">
+          <i data-lucide="printer"></i> Salvar no Histórico e Imprimir / PDF
+        </button>
+      </div>`;
+  }
+
+  // ---------- Radiografias: texto livre ----------
+  function renderSolRadiografia(el) {
+    const esc = window.escapeHTML;
+    el.innerHTML = `
+      <div class="card" style="box-shadow:none; background:var(--white);">
+        <div class="card-header">
+          <h3><i data-lucide="scan-line"></i> Solicitação de Radiografias</h3>
+          <span class="hint">Cabeçalho da clínica e dados do paciente entram automaticamente.</span>
+        </div>
+        <form id="formSolRadio" class="grid-form">
+          ${camposProfissional('solRad')}
+          <div class="form-group form-span-full">
+            <label>Solicitação radiográfica *</label>
+            <div class="sol-atalhos" aria-label="Inserir exame">
+              ${ATALHOS_RADIOGRAFIA.map((a) => `<button type="button" class="sol-atalho" data-texto="${esc(a)}">+ ${esc(a)}</button>`).join('')}
+            </div>
+            <textarea id="solRadTexto" data-rasc="radTexto" rows="9" required placeholder="Descreva a(s) radiografia(s) desejada(s). Ex.: Radiografia periapical dos elementos 36 e 37.">${esc(rasc('radTexto'))}</textarea>
+          </div>
+          ${botaoEmitirSol()}
+        </form>
+      </div>`;
+
+    const form = document.getElementById('formSolRadio');
+    ligarRascunho(form);
+    const ta = document.getElementById('solRadTexto');
+    form.querySelectorAll('.sol-atalho').forEach((b) => {
+      b.addEventListener('click', () => {
+        const atual = ta.value.replace(/\s+$/, '');
+        ta.value = (atual ? `${atual}\n` : '') + `${b.dataset.texto}: `;
+        rascunhoSol.radTexto = ta.value;
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+      });
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const texto = ta.value.trim();
+      if (!texto) { ta.focus(); return; }
+      const tipo = 'solicitacao_radiografia';
+      const conteudo = {
+        cabecalho: dadosCabecalhoPadrao(),
+        paciente: pacienteBase(),
+        profissional: lerProfissional('solRad'),
+        data: document.getElementById('solRadData').value,
+        texto
+      };
+      await emitirDocumento(tipo, TIPOS_SOLICITACAO[tipo].titulo, conteudo, 'Erro ao salvar solicitação');
+    });
+  }
+
+  // ---------- Tomografia: formulário estruturado (Cone Beam) ----------
+  function renderSolTomografia(el) {
+    const esc = window.escapeHTML;
+    const pac = pacienteAtual;
+    const marcado = (id) => (rasc(`cb_${id}`, false) ? 'checked' : '');
+    el.innerHTML = `
+      <div class="card" style="box-shadow:none; background:var(--white);">
+        <div class="card-header">
+          <h3><i data-lucide="scan"></i> Solicitação de Tomografia</h3>
+          <span class="hint">Dados do profissional e do paciente preenchidos automaticamente. Pode editar antes de emitir.</span>
+        </div>
+        <form id="formSolTomo" class="grid-form">
+          <h4 class="sol-secao form-span-full">Dados do profissional</h4>
+          ${camposProfissional('solTomo', { completo: true })}
+
+          <h4 class="sol-secao form-span-full">Dados do paciente</h4>
+          <div class="form-group">
+            <label>Nome do paciente *</label>
+            <input type="text" id="solTomoPacNome" data-rasc="pacNome" value="${esc(rasc('pacNome', pac.nome || ''))}" required />
+          </div>
+          <div class="form-group">
+            <label>Telefone do paciente</label>
+            <input type="tel" id="solTomoPacTel" data-rasc="pacTel" inputmode="tel" value="${esc(rasc('pacTel', mascararTelefone(pac.telefone) || pac.telefone || ''))}" placeholder="(00) 00000-0000" />
+          </div>
+          <div class="form-group">
+            <label>E-mail do paciente</label>
+            <input type="email" id="solTomoPacEmail" data-rasc="pacEmail" value="${esc(rasc('pacEmail', pac.email || ''))}" placeholder="paciente@email.com" />
+          </div>
+
+          <h4 class="sol-secao form-span-full">Dados clínicos</h4>
+          <div class="form-group form-span-full">
+            <label>Motivo do exame *</label>
+            <textarea id="solTomoMotivo" data-rasc="motivo" rows="3" required placeholder="Ex.: Planejamento de implante na região do 36.">${esc(rasc('motivo'))}</textarea>
+          </div>
+
+          <h4 class="sol-secao form-span-full">Tomografia Cone Beam</h4>
+          <div class="form-group form-span-full">
+            <div class="sol-regioes" role="group" aria-label="Regiões da Tomografia Cone Beam">
+              ${REGIOES_CONE_BEAM.map((r) => `
+                <label class="filtro-check sol-regiao">
+                  <input type="checkbox" id="solTomoCb_${r.id}" data-regiao="${r.id}" data-rasc="cb_${r.id}" ${marcado(r.id)} />
+                  <span>${esc(r.nome)}</span>
+                </label>`).join('')}
+            </div>
+            <div class="sol-dentes" id="solTomoBoxDentes">
+              <label for="solTomoDentes">Dentes / região (Unitário/Segmento)</label>
+              <input type="text" id="solTomoDentes" data-rasc="dentes" value="${esc(rasc('dentes'))}" placeholder="Informe os dentes ou região (ex: 11, 21)" />
+            </div>
+            <p class="hint" id="solTomoAvisoRegiao" style="margin-top:6px;">Marque ao menos uma opção.</p>
+          </div>
+          ${botaoEmitirSol()}
+        </form>
+      </div>`;
+
+    const form = document.getElementById('formSolTomo');
+    ligarRascunho(form);
+    const cbUnit = document.getElementById('solTomoCb_unitario');
+    const boxDentes = document.getElementById('solTomoBoxDentes');
+    const inDentes = document.getElementById('solTomoDentes');
+    const atualizarDentes = () => {
+      boxDentes.classList.toggle('ativo', cbUnit.checked);
+      inDentes.required = cbUnit.checked;
+    };
+    cbUnit.addEventListener('change', () => {
+      atualizarDentes();
+      if (cbUnit.checked) inDentes.focus();
+    });
+    inDentes.addEventListener('focus', () => {
+      if (!cbUnit.checked) { cbUnit.checked = true; rascunhoSol.cb_unitario = true; atualizarDentes(); }
+    });
+    atualizarDentes();
+    form.querySelectorAll('[data-regiao]').forEach((cb) =>
+      cb.addEventListener('change', () => document.getElementById('solTomoAvisoRegiao').classList.remove('sol-aviso-erro'))
+    );
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const regioes = REGIOES_CONE_BEAM.filter((r) => document.getElementById(`solTomoCb_${r.id}`).checked).map((r) => r.nome);
+      const aviso = document.getElementById('solTomoAvisoRegiao');
+      if (!regioes.length) {
+        aviso.classList.add('sol-aviso-erro');
+        document.getElementById('solTomoCb_zigomatico').focus();
+        return;
+      }
+      aviso.classList.remove('sol-aviso-erro');
+      const tipo = 'solicitacao_tomografia';
+      const v = (id) => document.getElementById(id).value.trim();
+      const conteudo = {
+        cabecalho: dadosCabecalhoPadrao(),
+        paciente: {
+          ...pacienteBase(),
+          nome: v('solTomoPacNome'),
+          telefone: v('solTomoPacTel'),
+          email: v('solTomoPacEmail')
+        },
+        profissional: lerProfissional('solTomo'),
+        data: v('solTomoData'),
+        motivo: v('solTomoMotivo'),
+        coneBeam: {
+          regioes,
+          opcoes: REGIOES_CONE_BEAM.map((r) => r.nome),
+          dentes: cbUnit.checked ? v('solTomoDentes') : ''
+        }
+      };
+      await emitirDocumento(tipo, TIPOS_SOLICITACAO[tipo].titulo, conteudo, 'Erro ao salvar solicitação');
+    });
+  }
+
+  // ---------- Solicitação em Branco: assunto + texto livre ----------
+  function renderSolLivre(el) {
+    const esc = window.escapeHTML;
+    el.innerHTML = `
+      <div class="card" style="box-shadow:none; background:var(--white);">
+        <div class="card-header">
+          <h3><i data-lucide="file-pen-line"></i> Solicitação em Branco</h3>
+          <span class="hint">Para exames laboratoriais, encaminhamentos, pareceres e outros pedidos.</span>
+        </div>
+        <form id="formSolLivre" class="grid-form">
+          ${camposProfissional('solLivre')}
+          <div class="form-group form-span-full">
+            <label>Título / assunto (opcional)</label>
+            <input type="text" id="solLivreAssunto" data-rasc="livreAssunto" maxlength="120" value="${esc(rasc('livreAssunto'))}" placeholder="Ex.: Solicitação de exames laboratoriais, Encaminhamento, Pedido de parecer" />
+          </div>
+          <div class="form-group form-span-full">
+            <label>Texto da solicitação *</label>
+            <textarea id="solLivreTexto" data-rasc="livreTexto" rows="12" required placeholder="Escreva aqui a solicitação.">${esc(rasc('livreTexto'))}</textarea>
+          </div>
+          ${botaoEmitirSol()}
+        </form>
+      </div>`;
+
+    const form = document.getElementById('formSolLivre');
+    ligarRascunho(form);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const texto = document.getElementById('solLivreTexto').value.trim();
+      if (!texto) return;
+      const assunto = document.getElementById('solLivreAssunto').value.trim();
+      const tipo = 'solicitacao_livre';
+      const conteudo = {
+        cabecalho: dadosCabecalhoPadrao(),
+        paciente: pacienteBase(),
+        profissional: lerProfissional('solLivre'),
+        data: document.getElementById('solLivreData').value,
+        assunto,
+        texto
+      };
+      await emitirDocumento(tipo, assunto ? `Solicitação: ${assunto}` : TIPOS_SOLICITACAO[tipo].titulo, conteudo, 'Erro ao salvar solicitação');
+    });
+  }
+
+  // Corpo impresso (HTML) das solicitações — o PDF nativo (iPhone) segue o mesmo desenho
+  function montarCorpoSolicitacao(tipo, c) {
+    const esc = (v) => window.escapeHTML(v ?? '');
+    const comQuebras = (t) => esc(t).replace(/\n/g, '<br>');
+    const pac = c.paciente || {};
+    const prof = c.profissional || {};
+    const tituloImpresso = tipo === 'solicitacao_livre' && c.assunto
+      ? String(c.assunto).toUpperCase()
+      : TIPOS_SOLICITACAO[tipo].impresso;
+
+    let corpo = '';
+    if (tipo === 'solicitacao_tomografia') {
+      const cb = c.coneBeam || {};
+      const marcadas = cb.regioes || [];
+      const opcoes = cb.opcoes || REGIOES_CONE_BEAM.map((r) => r.nome);
+      corpo = `
+        <div class="sol-dados">
+          <div>
+            <h4>Profissional solicitante</h4>
+            <p><strong>${esc(prof.nome)}</strong>${prof.cro ? ` — ${esc(prof.cro)}` : ''}</p>
+            ${prof.telefone ? `<p>Tel.: ${esc(prof.telefone)}</p>` : ''}
+            ${prof.email ? `<p>E-mail: ${esc(prof.email)}</p>` : ''}
+          </div>
+          <div>
+            <h4>Paciente</h4>
+            <p><strong>${esc(pac.nome)}</strong></p>
+            ${pac.telefone ? `<p>Tel.: ${esc(pac.telefone)}</p>` : ''}
+            ${pac.email ? `<p>E-mail: ${esc(pac.email)}</p>` : ''}
+          </div>
+        </div>
+        <h4 class="sol-subtitulo">Motivo do exame</h4>
+        <p class="sol-texto">${comQuebras(c.motivo)}</p>
+        <h4 class="sol-subtitulo">Tomografia Cone Beam</h4>
+        <ul class="sol-checklist">
+          ${opcoes.map((o) => `<li><span class="sol-caixa">${marcadas.includes(o) ? '✕' : ''}</span> ${esc(o)}</li>`).join('')}
+        </ul>
+        ${cb.dentes ? `<p class="sol-texto"><strong>Dentes / região:</strong> ${esc(cb.dentes)}</p>` : ''}`;
+    } else {
+      corpo = `
+        <div class="pac-box">
+          <strong>Paciente:</strong> ${esc(pac.nome)}
+          ${pac.cpf ? ` &nbsp;|&nbsp; <strong>CPF:</strong> ${esc(pac.cpf)}` : ''}
+        </div>
+        ${tipo === 'solicitacao_radiografia' ? '<p class="sol-texto">Solicito o(s) seguinte(s) exame(s) radiográfico(s):</p>' : ''}
+        <div class="sol-texto sol-texto-livre">${comQuebras(c.texto)}</div>`;
+    }
+
+    return `
+      <div class="page-sheet">
+        ${montarCabecalhoHTML(c.cabecalho || dadosCabecalhoPadrao())}
+        <div class="doc-title-bar"><h3>${esc(tituloImpresso)}</h3></div>
+        ${corpo}
+        <div class="doc-footer">
+          <div>Data: ${fmtDataBR(c.data)}</div>
+          <div class="sig-box">
+            <div class="sig-line"></div>
+            <strong>${esc(prof.nome)}</strong><br>
+            <span>${esc(prof.cro)}</span>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  // ==================== MOTOR DE IMPRESSÃO / PDF ====================
   function montarCabecalhoHTML(cab) {
     const L = window.PdfDocumentos.linhasCabecalho(cab);
     const esc = window.escapeHTML;
@@ -690,6 +1106,8 @@
             </div>
           </div>
         </div>`;
+    } else if (ehSolicitacao(tipo)) {
+      htmlCorpo = montarCorpoSolicitacao(tipo, conteudo);
     } else if (tipo === 'receita_comum') {
       htmlCorpo = montarCorpoReceita(conteudo, '');
     } else if (tipo === 'orcamento') {
@@ -871,7 +1289,10 @@
       declaracao: 'Declaração',
       receita_comum: 'Receita',
       receita_especial: 'Receita Controle Especial',
-      orcamento: 'Orçamento'
+      orcamento: 'Orçamento',
+      solicitacao_radiografia: 'Solicitação de Radiografia',
+      solicitacao_tomografia: 'Solicitação de Tomografia',
+      solicitacao_livre: 'Solicitação'
     };
     const nomeArquivo = `${nomesTipo[tipo] || 'Documento'} - ${conteudo.paciente?.nome || ''} - ${fmtDataBR(conteudo.data).replace(/\//g, '-')}`;
     ov.querySelector('.doc-preview-nome').textContent = nomeArquivo;
@@ -948,6 +1369,8 @@
     reimprimir,
     fecharVisualizacao,
     imprimirOrcamento,
-    dadosCabecalhoPadrao
+    dadosCabecalhoPadrao,
+    renderizarSolicitacoes,
+    trocarAbaSolicitacao
   };
 })();

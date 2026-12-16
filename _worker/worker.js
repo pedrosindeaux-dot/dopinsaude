@@ -3488,7 +3488,7 @@ export default {
       const podeEmitirDoc = sessao.perfil === 'Profissional' ||
         (sessao.perfil === 'Administração' && (await modalidadeDaClinica(env, cid)) === 'consultorio');
       if (!podeEmitirDoc) {
-        return responderJson(request, { erro: 'Somente o profissional pode emitir receituários, atestados e declarações.' }, 403);
+        return responderJson(request, { erro: 'Somente o profissional pode emitir documentos e solicitações.' }, 403);
       }
       const b = await request.json().catch(() => null);
       const idCliDoc = idDoCliente(b);

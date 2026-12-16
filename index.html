@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261216w" />
+  <link rel="stylesheet" href="style.css?v=20261216x" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -726,11 +726,43 @@
                   <div id="odontoQuadrantes" class="plano-dentes-lista"></div>
                 </div>
 
-                <p class="nota-sem-dente">
-                  <i data-lucide="info"></i>
-                  <span>Procedimento sem dente (profilaxia, clareamento, placa...)? Ele fica na aba
-                  <button type="button" class="link-btn" data-ir-subtab="orcamento">Orçamento</button>, junto com todos os outros.</span>
-                </p>
+                <!-- Procedimentos sem dente (profilaxia, clareamento...): ficam aqui e entram no orçamento -->
+                <div class="plano-dentes" id="secSemDente">
+                  <h4>
+                    <span>Procedimentos sem dente</span>
+                    <button type="button" id="btnProcSemDente" class="btn btn-primary btn-sm">
+                      <i data-lucide="plus-circle"></i> Procedimento sem dente
+                    </button>
+                  </h4>
+                  <!-- Procedimento sem dente (profilaxia, clareamento...): novo ou edição -->
+                  <div id="boxProcSemDente" class="box-sem-dente hidden">
+                    <h4 id="tituloProcSemDente">Novo procedimento sem dente</h4>
+                    <form id="formProcAdicional" class="grid-form">
+                      <input type="hidden" id="procAdicEditId" value="" />
+                      <div class="form-group form-span-2">
+                        <label for="procAdicDesc">Procedimento *</label>
+                        <input type="text" id="procAdicDesc" placeholder="Ex: Profilaxia, Clareamento, Placa miorelaxante..." required />
+                      </div>
+                      <div class="form-group">
+                        <label for="procAdicValor">Valor (R$) *</label>
+                        <input type="number" id="procAdicValor" step="0.01" inputmode="decimal" min="0" placeholder="0,00" required />
+                      </div>
+                      <div class="form-group">
+                        <label for="procAdicStatus">Status *</label>
+                        <select id="procAdicStatus">
+                          <option value="Pendente">Pendente</option>
+                          <option value="Em andamento">Em andamento</option>
+                          <option value="Realizado">Realizado</option>
+                        </select>
+                      </div>
+                      <div class="form-actions">
+                        <button type="button" id="btnCancelarProcSemDente" class="btn btn-outline btn-sm">Cancelar</button>
+                        <button type="submit" id="btnSalvarProcSemDente" class="btn btn-primary btn-sm">Adicionar ao orçamento</button>
+                      </div>
+                    </form>
+                  </div>
+                  <div id="listaSemDente"></div>
+                </div>
               </div>
 
             </div>
@@ -766,41 +798,7 @@
                 <div id="orcAvisoSaldo" class="aviso-saldo hidden" role="status"></div>
 
                 <!-- Procedimentos Orçados e Utilização -->
-                <div class="orc-titulo">
-                  <h4 class="demo-section-title">Procedimentos do orçamento</h4>
-                  <button type="button" id="btnProcSemDente" class="btn btn-primary btn-sm">
-                    <i data-lucide="plus-circle"></i> Procedimento sem dente
-                  </button>
-                </div>
-
-                <!-- Procedimento sem dente (profilaxia, clareamento...): novo ou edição -->
-                <div id="boxProcSemDente" class="box-sem-dente hidden">
-                  <h4 id="tituloProcSemDente">Novo procedimento sem dente</h4>
-                  <form id="formProcAdicional" class="grid-form">
-                    <input type="hidden" id="procAdicEditId" value="" />
-                    <div class="form-group form-span-2">
-                      <label for="procAdicDesc">Procedimento *</label>
-                      <input type="text" id="procAdicDesc" placeholder="Ex: Profilaxia, Clareamento, Placa miorelaxante..." required />
-                    </div>
-                    <div class="form-group">
-                      <label for="procAdicValor">Valor (R$) *</label>
-                      <input type="number" id="procAdicValor" step="0.01" inputmode="decimal" min="0" placeholder="0,00" required />
-                    </div>
-                    <div class="form-group">
-                      <label for="procAdicStatus">Status *</label>
-                      <select id="procAdicStatus">
-                        <option value="Pendente">Pendente</option>
-                        <option value="Em andamento">Em andamento</option>
-                        <option value="Realizado">Realizado</option>
-                      </select>
-                    </div>
-                    <div class="form-actions">
-                      <button type="button" id="btnCancelarProcSemDente" class="btn btn-outline btn-sm">Cancelar</button>
-                      <button type="submit" id="btnSalvarProcSemDente" class="btn btn-primary btn-sm">Adicionar ao orçamento</button>
-                    </div>
-                  </form>
-                </div>
-
+                <h4 class="demo-section-title">Procedimentos do orçamento</h4>
                 <div class="table-responsive" style="margin-bottom:20px;">
                   <table>
                     <thead>
@@ -2494,7 +2492,7 @@
   <script src="medicamentos.js?v=20261201c"></script>
   <script src="pdf-documentos.js?v=20261216s"></script>
   <script src="documentos.js?v=20261216s"></script>
-  <script src="prontuario.js?v=20261216w"></script>
+  <script src="prontuario.js?v=20261216x"></script>
   <script src="agenda.js?v=20261215q"></script>
   <script src="financeiro.js?v=20261201c"></script>
   <script src="historico.js?v=20261216u"></script>

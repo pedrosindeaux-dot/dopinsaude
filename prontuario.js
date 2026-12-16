@@ -1269,6 +1269,7 @@
       }).join('');
       quadContainer.innerHTML = linhasHtml || PLANO_VAZIO;
     }
+    renderizarSemDente();
 
   }
 
@@ -1487,7 +1488,40 @@
     window.addEventListener('pagehide', () => { salvarTodosOsDentes(); });
   }
 
-  // Procedimento sem dente: o formulário fica no Orçamento (novo ou edição)
+  // Procedimentos sem dente (Odontograma): editar e excluir aqui; excluir um utilizado desfaz a utilização (PR 47)
+  function renderizarSemDente() {
+    const lista = document.getElementById('listaSemDente');
+    if (!lista) return;
+    const itens = procedimentosAtuais.filter((p) => !p.dente_fdi);
+    if (!itens.length) {
+      lista.innerHTML = '<p class="plano-vazio hint">Nenhum procedimento sem dente. Use o botão acima para incluir profilaxia, clareamento, placa...</p>';
+      return;
+    }
+    lista.innerHTML = itens
+      .map((p) => {
+        const id = window.escapeHTML(p.id);
+        const usado = Number(p.utilizado) === 1;
+        return `
+          <div class="linha-sem-dente">
+            <span class="linha-sem-dente__desc"><strong>${window.escapeHTML(p.descricao)}</strong> · ${window.fmtBRL(p.valor)}</span>
+            <span class="status-tag ${usado ? 'realizado' : classeStatus(p.status)}">${usado ? `✓ Utilizado${p.data_utilizacao ? ` em ${fmtDataBR(p.data_utilizacao)}` : ''}` : window.escapeHTML(p.status)}</span>
+            <span class="item-actions">
+              <button type="button" class="btn-edit-sm" onclick="ProntuarioModule.salvarProcedimentoAdicional('${id}')">Editar</button>
+              <button type="button" class="btn-danger-sm" title="Excluir procedimento" onclick="ProntuarioModule.excluirProcedimento('${id}')">×</button>
+            </span>
+          </div>`;
+      })
+      .join('');
+  }
+
+  // "Sem dente" no orçamento: vai para a seção no Odontograma
+  function verSemDenteNoOdontograma() {
+    comTransicao(() => ativarSubAba('odontograma')).then(() =>
+      document.getElementById('secSemDente')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    );
+  }
+
+  // Procedimento sem dente: o formulário fica no Odontograma (novo ou edição)
   function abrirFormSemDente(procId = '') {
     const box = document.getElementById('boxProcSemDente');
     const form = document.getElementById('formProcAdicional');
@@ -1595,15 +1629,10 @@
             const usado = Number(p.utilizado) === 1;
             // Dente ainda não utilizado: leva à linha dele no Odontograma (é lá que se edita)
             const labelDente = !p.dente_fdi
-              ? '<strong>Sem dente</strong>'
+              ? `<button type="button" class="dente-link" title="Editar no Odontograma" onclick="ProntuarioModule.verSemDenteNoOdontograma()">Sem dente</button>`
               : usado
               ? `<strong>Dente ${window.escapeHTML(p.dente_fdi)}</strong>`
               : `<button type="button" class="dente-link" title="Editar no Odontograma" onclick="ProntuarioModule.verDenteNoOdontograma('${window.escapeHTML(posicaoDoDente(p.dente_fdi))}')">Dente ${window.escapeHTML(p.dente_fdi)}</button>`;
-            // Sem dente: editar e excluir aqui mesmo (excluir um utilizado desfaz a utilização, PR 47)
-            const acoesSemDente = p.dente_fdi
-              ? ''
-              : ` <span class="acoes-sem-dente"><button type="button" class="btn-edit-sm" onclick="ProntuarioModule.salvarProcedimentoAdicional('${window.escapeHTML(p.id)}')">Editar</button>` +
-                `<button type="button" class="btn-danger-sm" title="Excluir procedimento" onclick="ProntuarioModule.excluirProcedimento('${window.escapeHTML(p.id)}')">×</button></span>`;
             const utilCol =
               Number(p.utilizado) === 1
                 ? `<span class="status-tag realizado">✓ Utilizado (${window.fmtBRL(p.valor_utilizado)} em ${fmtDataBR(p.data_utilizacao)})</span>` +
@@ -1618,7 +1647,7 @@
                 <td>${window.escapeHTML(p.descricao)}</td>
                 <td><strong>${window.fmtBRL(p.valor)}</strong></td>
                 <td><span class="status-tag ${classeStatus(p.status)}">${window.escapeHTML(p.status)}</span></td>
-                <td>${utilCol}${acoesSemDente}</td>
+                <td>${utilCol}</td>
               </tr>`;
           })
           .join('');
@@ -2095,6 +2124,7 @@
     limparDente,
     salvarProcedimentoAdicional,
     verDenteNoOdontograma,
+    verSemDenteNoOdontograma,
     excluirProcedimento,
     abrirModalUtilizar,
     desfazerUtilizacao,

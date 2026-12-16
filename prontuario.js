@@ -496,6 +496,27 @@
 
     document.getElementById('btnCancelarEditPaciente')?.addEventListener('click', resetarFormPaciente);
     document.getElementById('btnNovoPaciente')?.addEventListener('click', novoPaciente);
+    // Lista: clicar (ou Enter) na linha abre o prontuário; os botões da linha fazem só a sua ação
+    const ulPac = document.getElementById('listaPacientes');
+    const linhaDoEvento = (e) => (e.target.closest('button, a, input, select, textarea') ? null : e.target.closest('li[data-pac-id]'));
+    ulPac?.addEventListener('click', (e) => {
+      const li = linhaDoEvento(e);
+      if (li) abrirProntuario(li.dataset.pacId);
+    });
+    ulPac?.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const li = e.target.matches('li[data-pac-id]') ? e.target : null;
+      if (!li) return;
+      e.preventDefault();
+      abrirProntuario(li.dataset.pacId);
+    });
+    // Excluir (Administração) ou Solicitar exclusão (Recepção), dentro do formulário de edição
+    document.getElementById('btnExcluirPacienteForm')?.addEventListener('click', async () => {
+      const id = document.getElementById('pacEditId').value;
+      const p = (window.db?.pacientes || []).find((x) => x.id === id);
+      if (!p) return;
+      if (await excluirPaciente(p.id, p.nome)) resetarFormPaciente();
+    });
     document.getElementById('buscaPaciente')?.addEventListener('input', renderizarListaPacientes);
 
     // Voltar e Editar a partir do Prontuário
@@ -528,26 +549,28 @@
       btn.addEventListener('click', () => comTransicao(() => ativarSubAba(btn.dataset.irSubtab)));
     });
 
-    // Procedimento Adicional (sem dente específico)
+    // Procedimento sem dente (no Orçamento): novo ou edição
+    document.getElementById('btnProcSemDente')?.addEventListener('click', () => abrirFormSemDente());
+    document.getElementById('btnCancelarProcSemDente')?.addEventListener('click', fecharFormSemDente);
     document.getElementById('formProcAdicional')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!pacienteAtualId) return;
+      const editId = document.getElementById('procAdicEditId').value;
       const descricao = document.getElementById('procAdicDesc').value.trim();
       const valor = Number(document.getElementById('procAdicValor').value) || 0;
       const status = document.getElementById('procAdicStatus').value;
       if (!descricao) return;
-
+      const btn = document.getElementById('btnSalvarProcSemDente');
+      btn.disabled = true;
       try {
-        await DopinAPI.criarProcedimento(pacienteAtualId, {
-          dente_fdi: null,
-          descricao,
-          valor,
-          status
-        });
-        e.target.reset();
+        if (editId) await DopinAPI.atualizarProcedimento(pacienteAtualId, editId, { descricao, valor, status });
+        else await DopinAPI.criarProcedimento(pacienteAtualId, { dente_fdi: null, descricao, valor, status });
+        fecharFormSemDente();
         await carregarDadosProntuario(pacienteAtualId);
       } catch (err) {
-        alert(`Erro ao adicionar procedimento: ${err.message}`);
+        alert(`Erro ao salvar procedimento: ${err.message}`);
+      } finally {
+        btn.disabled = false;
       }
     });
 
@@ -770,6 +793,7 @@
     aplicarPermissoesFormPaciente();
     document.getElementById('tituloFormPaciente').innerHTML = '<i data-lucide="user-plus"></i> Novo paciente';
     document.getElementById('cardCadastroPaciente')?.classList.add('fechado');
+    document.getElementById('btnExcluirPacienteForm')?.classList.add('hidden');
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
@@ -777,7 +801,7 @@
     document.getElementById('evolEditId').value = '';
     document.getElementById('evolData').value = window.hojeISO();
     document.getElementById('evolDescricao').value = '';
-    document.getElementById('tituloFormEvolucao').innerHTML = '<i data-lucide="pen-line"></i> Nova Evolução Clínica';
+    document.getElementById('tituloFormEvolucao').innerHTML = '<i data-lucide="pen-line"></i> Nova evolução clínica';
     document.getElementById('btnSalvarEvolucao').innerHTML = '<i data-lucide="save"></i> Salvar Evolução';
     document.getElementById('btnCancelarEditEvol')?.classList.add('hidden');
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -895,28 +919,20 @@
           ? '<span class="status-tag pendente" style="margin-left:6px;">Exclusão pendente</span>'
           : '';
         const badgeCadastro = !isProf && isCadastroPendente(p) ? tagPendente() : '';
-        const btnExcluir =
-          perfil === 'Administração'
-            ? `<button type="button" class="btn-danger-sm" onclick="ProntuarioModule.excluirPaciente('${window.escapeHTML(p.id)}', '${window.escapeHTML(p.nome)}')">Excluir</button>`
-            : perfil === 'Recepção' && !pendenteExcl
-            ? `<button type="button" class="btn-danger-sm" onclick="ProntuarioModule.excluirPaciente('${window.escapeHTML(p.id)}', '${window.escapeHTML(p.nome)}')">Solicitar Exclusão</button>`
-            : '';
 
+        // A linha inteira abre o prontuário; "Excluir" fica dentro do Editar
         return `
-          <li>
+          <li class="paciente-linha" data-pac-id="${window.escapeHTML(p.id)}" tabindex="0" role="button" aria-label="Abrir prontuário de ${window.escapeHTML(p.nome)}">
             <div>
               <strong>${window.escapeHTML(p.nome)}</strong>${badgeCadastro}${badgeExcl}${tagsExtras}
               ${detalhes ? `<br><small class="hint">${detalhes}</small>` : ''}
               ${indicadores ? `<br><small class="hint paciente-indicadores">${indicadores}</small>` : ''}
             </div>
             <div class="item-actions">
-              <button type="button" class="btn-edit-sm" onclick="ProntuarioModule.abrirProntuario('${window.escapeHTML(p.id)}')">
-                Abrir Prontuário
-              </button>
               <button type="button" class="btn-edit-sm" onclick="ProntuarioModule.editarPaciente('${window.escapeHTML(p.id)}')">
                 Editar
               </button>
-              ${btnExcluir}
+              <span class="seta-abrir" aria-hidden="true">${SETA_ABRIR}</span>
             </div>
           </li>`;
       })
@@ -940,6 +956,9 @@
       observadorMais.observe(btnMais);
     }
   }
+
+  // Seta da linha da lista (SVG direto: a lista pode ter milhares de linhas)
+  const SETA_ABRIR = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
 
   function editarPaciente(pacienteId) {
     const p = (window.db?.pacientes || []).find((item) => item.id === pacienteId);
@@ -969,6 +988,13 @@
 
     document.getElementById('tituloFormPaciente').innerHTML =
       `<i data-lucide="edit-3"></i> Editando cadastro e anamnese — ${window.escapeHTML(p.nome)}`;
+    const perfil = window.sessaoAtual?.perfil;
+    const btnExcl = document.getElementById('btnExcluirPacienteForm');
+    if (btnExcl) {
+      const pode = perfil === 'Administração' || (perfil === 'Recepção' && p.status_exclusao !== 'pendente');
+      btnExcl.classList.toggle('hidden', !pode);
+      btnExcl.querySelector('span').textContent = perfil === 'Recepção' ? 'Solicitar exclusão' : 'Excluir paciente';
+    }
     if (typeof lucide !== 'undefined') lucide.createIcons();
     abrirFormPaciente();
   }
@@ -991,14 +1017,23 @@
       const lista = await DopinAPI.listarPacientes();
       window.db.pacientes = lista.pacientes || [];
       renderizarListaPacientes();
+      return true;
     } catch (err) {
       alert(`Erro ao processar exclusão do paciente: ${err.message}`);
     }
+    return false;
   }
 
   // ==================== ABRIR PRONTUÁRIO ====================
   // Transição DôPin enquanto o prontuário carrega (transicao.js)
   const comTransicao = (fn) => (window.DopinTransicao ? window.DopinTransicao.executar(fn) : Promise.resolve().then(fn));
+
+  // Alergia em destaque ao lado do nome (aparece em todas as abas do prontuário)
+  function seloAlergia(pac) {
+    const al = String(pac?.alergias || '').trim();
+    if (!al) return '';
+    return ` <span class="selo-alergia" title="Alergia registrada na anamnese">${ICONE_ALERTA} Alergia: ${window.escapeHTML(al)}</span>`;
+  }
 
   function abrirProntuario(pacienteId) {
     return comTransicao(() => abrirProntuarioInterno(pacienteId));
@@ -1014,7 +1049,7 @@
     window.ConsultorioModule?.marcarNav();
 
     document.getElementById('prontNomePaciente').innerHTML =
-      `Prontuário — ${window.escapeHTML(pac.nome)}${podeVerContato() && isCadastroPendente(pac) ? tagPendente() : ''}`;
+      `Prontuário — ${window.escapeHTML(pac.nome)}${seloAlergia(pac)}${podeVerContato() && isCadastroPendente(pac) ? tagPendente() : ''}`;
     const infoParts = [
       pac.cpf ? `CPF: ${pac.cpf}` : '',
       pac.data_nascimento ? `Nasc.: ${fmtDataBR(pac.data_nascimento)}` : '',
@@ -1033,6 +1068,7 @@
     if (evolData && !evolData.value) evolData.value = window.hojeISO();
 
     ativarSubAba('resumo');
+    fecharFormSemDente();
     renderizarAnamnese(pac);
     await carregarDadosProntuario(pacienteId);
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -1234,35 +1270,6 @@
       quadContainer.innerHTML = linhasHtml || PLANO_VAZIO;
     }
 
-    // Procedimentos Adicionais (dente_fdi == null)
-    const adicionais = procedimentosAtuais.filter((p) => !p.dente_fdi);
-    const tbodyAdic = document.getElementById('listaProcAdicionaisBody');
-    if (tbodyAdic) {
-      if (adicionais.length === 0) {
-        tbodyAdic.innerHTML = '<tr><td colspan="4">Nenhum procedimento adicional cadastrado.</td></tr>';
-      } else {
-        tbodyAdic.innerHTML = adicionais
-          .map(
-            (p) => `
-            <tr>
-              <td><input type="text" id="adicDesc_${window.escapeHTML(p.id)}" value="${window.escapeHTML(p.descricao)}" style="width:100%;" /></td>
-              <td><input type="number" step="0.01" min="0" id="adicVal_${window.escapeHTML(p.id)}" value="${Number(p.valor || 0)}" style="width:105px;" /></td>
-              <td>
-                <select id="adicSt_${window.escapeHTML(p.id)}">
-                  <option value="Pendente" ${p.status === 'Pendente' ? 'selected' : ''}>Pendente</option>
-                  <option value="Em andamento" ${p.status === 'Em andamento' ? 'selected' : ''}>Em andamento</option>
-                  <option value="Realizado" ${p.status === 'Realizado' ? 'selected' : ''}>Realizado</option>
-                </select>
-              </td>
-              <td class="item-actions">
-                <button type="button" class="btn-edit-sm" onclick="ProntuarioModule.salvarProcedimentoAdicional('${window.escapeHTML(p.id)}')">Salvar</button>
-                <button type="button" class="btn-danger-sm" onclick="ProntuarioModule.excluirProcedimento('${window.escapeHTML(p.id)}')">Excluir procedimento</button>
-              </td>
-            </tr>`
-          )
-          .join('');
-      }
-    }
   }
 
   // Clique no dente: abre a linha dele no planejamento (se ainda não estiver lá) e põe o cursor nela
@@ -1480,19 +1487,41 @@
     window.addEventListener('pagehide', () => { salvarTodosOsDentes(); });
   }
 
-  async function salvarProcedimentoAdicional(procId) {
-    if (!pacienteAtualId) return;
-    const descricao = document.getElementById(`adicDesc_${procId}`).value.trim();
-    const valor = Number(document.getElementById(`adicVal_${procId}`).value) || 0;
-    const status = document.getElementById(`adicSt_${procId}`).value;
-    if (!descricao) return;
-
-    try {
-      await DopinAPI.atualizarProcedimento(pacienteAtualId, procId, { descricao, valor, status });
-      await carregarDadosProntuario(pacienteAtualId);
-    } catch (err) {
-      alert(`Erro ao atualizar procedimento: ${err.message}`);
+  // Procedimento sem dente: o formulário fica no Orçamento (novo ou edição)
+  function abrirFormSemDente(procId = '') {
+    const box = document.getElementById('boxProcSemDente');
+    const form = document.getElementById('formProcAdicional');
+    if (!box || !form) return;
+    const p = procId ? procedimentosAtuais.find((x) => x.id === procId) : null;
+    form.reset();
+    document.getElementById('procAdicEditId').value = p ? p.id : '';
+    if (p) {
+      document.getElementById('procAdicDesc').value = p.descricao || '';
+      document.getElementById('procAdicValor').value = Number(p.valor || 0);
+      document.getElementById('procAdicStatus').value = p.status || 'Pendente';
     }
+    document.getElementById('tituloProcSemDente').textContent = p ? 'Editar procedimento sem dente' : 'Novo procedimento sem dente';
+    document.getElementById('btnSalvarProcSemDente').textContent = p ? 'Salvar' : 'Adicionar ao orçamento';
+    box.classList.remove('hidden');
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => document.getElementById('procAdicDesc')?.focus({ preventScroll: true }), 250);
+  }
+
+  function fecharFormSemDente() {
+    document.getElementById('formProcAdicional')?.reset();
+    const id = document.getElementById('procAdicEditId');
+    if (id) id.value = '';
+    document.getElementById('boxProcSemDente')?.classList.add('hidden');
+  }
+
+  // Compatibilidade com chamadas antigas
+  function salvarProcedimentoAdicional(procId) {
+    abrirFormSemDente(procId);
+  }
+
+  // "Dente 16" no orçamento: vai para a linha do dente no Odontograma
+  function verDenteNoOdontograma(pos) {
+    comTransicao(() => ativarSubAba('odontograma')).then(() => focarDente(pos));
   }
 
   async function excluirProcedimento(procId) {
@@ -1517,6 +1546,9 @@
   }
 
   // ==================== 3. ORÇAMENTO & CONTROLE FINANCEIRO ====================
+  const ICONE_ALERTA = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+  const ICONE_CARTEIRA = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>';
+
   function renderizarOrcamento() {
     const totalOrcado = procedimentosAtuais.reduce((s, p) => s + (Number(p.valor) || 0), 0);
     const totalPago = pagamentosAtuais.reduce((s, p) => s + (Number(p.valor) || 0), 0);
@@ -1529,13 +1561,22 @@
 
     document.getElementById('orcTotalOrcado').textContent = window.fmtBRL(totalOrcado);
     document.getElementById('orcTotalPago').textContent = window.fmtBRL(totalPago);
-    document.getElementById('orcTotalUtilizado').textContent = window.fmtBRL(totalUtilizado);
-
-    const elSaldo = document.getElementById('orcSaldoDisponivel');
-    elSaldo.textContent = window.fmtBRL(saldoDisponivel);
-    elSaldo.className = saldoDisponivel >= 0 ? 'text-success' : 'text-danger';
-
     document.getElementById('orcValorDevido').textContent = window.fmtBRL(valorAindaDevido);
+
+    // Saldo (pago − utilizado): aviso só quando há crédito ou quando já se utilizou mais do que foi pago
+    const aviso = document.getElementById('orcAvisoSaldo');
+    if (aviso) {
+      if (saldoDisponivel < -0.009) {
+        aviso.className = 'aviso-saldo negativo';
+        aviso.innerHTML = `${ICONE_ALERTA}<span><strong>Utilizado acima do pago: ${window.fmtBRL(-saldoDisponivel)}.</strong> Já foram utilizados ${window.fmtBRL(totalUtilizado)} e o paciente pagou ${window.fmtBRL(totalPago)}.</span>`;
+      } else if (saldoDisponivel > 0.009) {
+        aviso.className = 'aviso-saldo credito';
+        aviso.innerHTML = `${ICONE_CARTEIRA}<span><strong>Crédito do paciente: ${window.fmtBRL(saldoDisponivel)}.</strong> Valor pago que ainda não foi utilizado.</span>`;
+      } else {
+        aviso.className = 'aviso-saldo hidden';
+        aviso.innerHTML = '';
+      }
+    }
     renderizarSituacao();
 
     // Permissões: Profissional não registra/exclui pagamentos financeiros
@@ -1551,7 +1592,18 @@
       } else {
         tbodyProc.innerHTML = procedimentosAtuais
           .map((p) => {
-            const labelDente = p.dente_fdi ? `Dente ${window.escapeHTML(p.dente_fdi)}` : 'Geral';
+            const usado = Number(p.utilizado) === 1;
+            // Dente ainda não utilizado: leva à linha dele no Odontograma (é lá que se edita)
+            const labelDente = !p.dente_fdi
+              ? '<strong>Sem dente</strong>'
+              : usado
+              ? `<strong>Dente ${window.escapeHTML(p.dente_fdi)}</strong>`
+              : `<button type="button" class="dente-link" title="Editar no Odontograma" onclick="ProntuarioModule.verDenteNoOdontograma('${window.escapeHTML(posicaoDoDente(p.dente_fdi))}')">Dente ${window.escapeHTML(p.dente_fdi)}</button>`;
+            // Sem dente: editar e excluir aqui mesmo (excluir um utilizado desfaz a utilização, PR 47)
+            const acoesSemDente = p.dente_fdi
+              ? ''
+              : ` <span class="acoes-sem-dente"><button type="button" class="btn-edit-sm" onclick="ProntuarioModule.salvarProcedimentoAdicional('${window.escapeHTML(p.id)}')">Editar</button>` +
+                `<button type="button" class="btn-danger-sm" title="Excluir procedimento" onclick="ProntuarioModule.excluirProcedimento('${window.escapeHTML(p.id)}')">×</button></span>`;
             const utilCol =
               Number(p.utilizado) === 1
                 ? `<span class="status-tag realizado">✓ Utilizado (${window.fmtBRL(p.valor_utilizado)} em ${fmtDataBR(p.data_utilizacao)})</span>` +
@@ -1562,11 +1614,11 @@
 
             return `
               <tr>
-                <td><strong>${labelDente}</strong></td>
+                <td>${labelDente}</td>
                 <td>${window.escapeHTML(p.descricao)}</td>
                 <td><strong>${window.fmtBRL(p.valor)}</strong></td>
                 <td><span class="status-tag ${classeStatus(p.status)}">${window.escapeHTML(p.status)}</span></td>
-                <td>${utilCol}</td>
+                <td>${utilCol}${acoesSemDente}</td>
               </tr>`;
           })
           .join('');
@@ -1840,7 +1892,7 @@
     document.getElementById('evolEditId').value = ev.id;
     document.getElementById('evolData').value = ev.data_atendimento;
     document.getElementById('evolDescricao').value = ev.descricao;
-    document.getElementById('tituloFormEvolucao').innerHTML = '<i data-lucide="edit-3"></i> Editar Evolução Clínica';
+    document.getElementById('tituloFormEvolucao').innerHTML = '<i data-lucide="edit-3"></i> Editar evolução clínica';
     document.getElementById('btnSalvarEvolucao').innerHTML = '<i data-lucide="save"></i> Atualizar Evolução';
     document.getElementById('btnCancelarEditEvol')?.classList.remove('hidden');
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -2042,6 +2094,7 @@
     salvarDente,
     limparDente,
     salvarProcedimentoAdicional,
+    verDenteNoOdontograma,
     excluirProcedimento,
     abrirModalUtilizar,
     desfazerUtilizacao,

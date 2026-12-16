@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261216v" />
+  <link rel="stylesheet" href="style.css?v=20261216w" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -449,7 +449,6 @@
           <div class="card fechado" id="cardCadastroPaciente">
             <div class="card-header">
               <h2 id="tituloFormPaciente"><i data-lucide="user-plus"></i> Novo paciente</h2>
-              <span class="hint">Os dados e a anamnese ficam vinculados ao prontuário do paciente na nuvem.</span>
             </div>
             <form id="formPaciente" class="grid-form">
               <input type="hidden" id="pacEditId" value="" />
@@ -539,6 +538,7 @@
               </div>
 
               <div class="form-actions">
+                <button type="button" id="btnExcluirPacienteForm" class="btn btn-danger-outline hidden"><i data-lucide="trash-2"></i> <span>Excluir paciente</span></button>
                 <button type="button" id="btnCancelarEditPaciente" class="btn btn-outline">Cancelar</button>
                 <button type="submit" id="btnSalvarPaciente" class="btn btn-primary">
                   <i data-lucide="save"></i> Salvar Paciente
@@ -710,12 +710,12 @@
                 <!-- Representação Gráfica da Arcada FDI -->
                 <div class="arch-wrapper">
                   <div class="arch-title">
-                    <span>Arcada Superior (Direita 18–11 | Esquerda 21–28 · decíduos 55–51 | 61–65)</span>
+                    <span>Arcada superior</span>
                     <small>Clique no dente para planejar</small>
                   </div>
                   <div id="arcadaSuperior" class="arch-row"></div>
                   <div class="arch-title" style="margin-top:12px;">
-                    <span>Arcada Inferior (Direita 48–41 | Esquerda 31–38 · decíduos 85–81 | 71–75)</span>
+                    <span>Arcada inferior</span>
                   </div>
                   <div id="arcadaInferior" class="arch-row"></div>
                 </div>
@@ -726,49 +726,11 @@
                   <div id="odontoQuadrantes" class="plano-dentes-lista"></div>
                 </div>
 
-                <!-- Procedimentos Adicionais (sem vínculo com dente específico) -->
-                <div style="border-top:2px solid var(--border); padding-top:16px; margin-top:14px;">
-                  <h4 style="font-family:'Plus Jakarta Sans',sans-serif; color:var(--petrol-800); margin-bottom:10px;">
-                    Adicionar procedimento (geral / sem dente específico)
-                  </h4>
-                  <form id="formProcAdicional" class="grid-form" style="margin-bottom:14px;">
-                    <div class="form-group form-span-2">
-                      <label>Descrição do Procedimento *</label>
-                      <input type="text" id="procAdicDesc" placeholder="Ex: Profilaxia, Clareamento, Placa miorelaxante..." required />
-                    </div>
-                    <div class="form-group">
-                      <label>Valor (R$) *</label>
-                      <input type="number" id="procAdicValor" step="0.01" inputmode="decimal" min="0" placeholder="0,00" required />
-                    </div>
-                    <div class="form-group">
-                      <label>Status *</label>
-                      <select id="procAdicStatus">
-                        <option value="Pendente">Pendente</option>
-                        <option value="Em andamento">Em andamento</option>
-                        <option value="Realizado">Realizado</option>
-                      </select>
-                    </div>
-                    <div class="form-actions">
-                      <button type="submit" class="btn btn-primary btn-sm">
-                        <i data-lucide="plus-circle"></i> Adicionar procedimento
-                      </button>
-                    </div>
-                  </form>
-
-                  <div class="table-responsive">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>Procedimento Adicional</th>
-                          <th>Valor</th>
-                          <th>Status</th>
-                          <th>Ações</th>
-                        </tr>
-                      </thead>
-                      <tbody id="listaProcAdicionaisBody"></tbody>
-                    </table>
-                  </div>
-                </div>
+                <p class="nota-sem-dente">
+                  <i data-lucide="info"></i>
+                  <span>Procedimento sem dente (profilaxia, clareamento, placa...)? Ele fica na aba
+                  <button type="button" class="link-btn" data-ir-subtab="orcamento">Orçamento</button>, junto com todos os outros.</span>
+                </p>
               </div>
 
             </div>
@@ -778,54 +740,76 @@
               <div class="card" style="box-shadow:none; background:var(--white);">
                 <div class="card-header">
                   <h3><i data-lucide="calculator"></i> Orçamento &amp; Controle Financeiro</h3>
-                  <span class="hint">Os valores do odontograma e procedimentos adicionais alimentam este orçamento automaticamente.</span>
+                  <button type="button" id="btnImprimirOrcamento" class="btn btn-outline btn-sm">
+                    <i data-lucide="printer"></i> Imprimir / PDF
+                  </button>
                 </div>
 
-                <div class="kpi-grid kpi-grid-5">
+                <div class="kpi-grid kpi-grid-3">
                   <div class="kpi-card">
-                    <span>Valor Total Orçado</span>
+                    <span>Valor orçado</span>
                     <strong id="orcTotalOrcado">R$ 0,00</strong>
                     <small>Soma dos procedimentos</small>
                   </div>
                   <div class="kpi-card highlight-green">
-                    <span>Total Pago</span>
+                    <span>Total pago</span>
                     <strong id="orcTotalPago">R$ 0,00</strong>
                     <small>Pagamentos recebidos</small>
                   </div>
-                  <div class="kpi-card highlight-blue">
-                    <span>Total Utilizado</span>
-                    <strong id="orcTotalUtilizado">R$ 0,00</strong>
-                    <small>Procedimentos realizados/utilizados</small>
-                  </div>
-                  <div class="kpi-card highlight-green">
-                    <span>Saldo Disponível</span>
-                    <strong id="orcSaldoDisponivel">R$ 0,00</strong>
-                    <small>Total Pago − Total Utilizado</small>
-                  </div>
                   <div class="kpi-card highlight-red">
-                    <span>Valor Ainda Devido</span>
+                    <span>Falta pagar</span>
                     <strong id="orcValorDevido">R$ 0,00</strong>
-                    <small>Orçado − Total Pago</small>
+                    <small>Orçado − pago</small>
                   </div>
                 </div>
+                <!-- Saldo (pago − utilizado): só aparece quando há crédito ou quando já se utilizou mais do que foi pago -->
+                <div id="orcAvisoSaldo" class="aviso-saldo hidden" role="status"></div>
 
-                <div style="display:flex; justify-content:flex-end; margin-top:14px;">
-                  <button type="button" id="btnImprimirOrcamento" class="btn btn-outline btn-sm">
-                    <i data-lucide="printer"></i> Imprimir / Salvar PDF do orçamento
+                <!-- Procedimentos Orçados e Utilização -->
+                <div class="orc-titulo">
+                  <h4 class="demo-section-title">Procedimentos do orçamento</h4>
+                  <button type="button" id="btnProcSemDente" class="btn btn-primary btn-sm">
+                    <i data-lucide="plus-circle"></i> Procedimento sem dente
                   </button>
                 </div>
 
-                <!-- Procedimentos Orçados e Utilização -->
-                <h4 class="demo-section-title">Procedimentos do Orçamento &amp; Utilização</h4>
+                <!-- Procedimento sem dente (profilaxia, clareamento...): novo ou edição -->
+                <div id="boxProcSemDente" class="box-sem-dente hidden">
+                  <h4 id="tituloProcSemDente">Novo procedimento sem dente</h4>
+                  <form id="formProcAdicional" class="grid-form">
+                    <input type="hidden" id="procAdicEditId" value="" />
+                    <div class="form-group form-span-2">
+                      <label for="procAdicDesc">Procedimento *</label>
+                      <input type="text" id="procAdicDesc" placeholder="Ex: Profilaxia, Clareamento, Placa miorelaxante..." required />
+                    </div>
+                    <div class="form-group">
+                      <label for="procAdicValor">Valor (R$) *</label>
+                      <input type="number" id="procAdicValor" step="0.01" inputmode="decimal" min="0" placeholder="0,00" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="procAdicStatus">Status *</label>
+                      <select id="procAdicStatus">
+                        <option value="Pendente">Pendente</option>
+                        <option value="Em andamento">Em andamento</option>
+                        <option value="Realizado">Realizado</option>
+                      </select>
+                    </div>
+                    <div class="form-actions">
+                      <button type="button" id="btnCancelarProcSemDente" class="btn btn-outline btn-sm">Cancelar</button>
+                      <button type="submit" id="btnSalvarProcSemDente" class="btn btn-primary btn-sm">Adicionar ao orçamento</button>
+                    </div>
+                  </form>
+                </div>
+
                 <div class="table-responsive" style="margin-bottom:20px;">
                   <table>
                     <thead>
                       <tr>
-                        <th>Dente / Tipo</th>
+                        <th>Dente</th>
                         <th>Procedimento</th>
-                        <th>Valor Orçado</th>
+                        <th>Valor</th>
                         <th>Status</th>
-                        <th>Utilização no Orçamento</th>
+                        <th>Utilização</th>
                       </tr>
                     </thead>
                     <tbody id="orcProcedimentosBody"></tbody>
@@ -834,7 +818,7 @@
 
                 <!-- Registro de Pagamentos do Paciente (Recepção/Admin) -->
                 <div id="boxRegistrarPagamentoPaciente" style="border-top:1px solid var(--border); padding-top:14px; margin-bottom:14px;">
-                  <h4 class="demo-section-title" style="margin-top:0;">Registrar Pagamento do Paciente</h4>
+                  <h4 class="demo-section-title" style="margin-top:0;">Registrar pagamento</h4>
                   <form id="formPagamentoPaciente" class="grid-form">
                     <div class="form-group">
                       <label>Data do Pagamento *</label>
@@ -866,7 +850,7 @@
                   </form>
                 </div>
 
-                <h4 class="demo-section-title">Histórico de Pagamentos do Paciente</h4>
+                <h4 class="demo-section-title">Histórico de pagamentos</h4>
                 <div class="table-responsive">
                   <table>
                     <thead>
@@ -888,7 +872,7 @@
             <div id="subtab-evolucao" class="subtab-panel hidden">
               <div class="card" style="box-shadow:none; background:var(--white);">
                 <div class="card-header">
-                  <h3 id="tituloFormEvolucao"><i data-lucide="pen-line"></i> Nova Evolução Clínica</h3>
+                  <h3 id="tituloFormEvolucao"><i data-lucide="pen-line"></i> Nova evolução clínica</h3>
                 </div>
                 <form id="formEvolucao" class="grid-form">
                   <input type="hidden" id="evolEditId" value="" />
@@ -911,7 +895,7 @@
 
               <div class="card" style="box-shadow:none; background:var(--white);">
                 <div class="card-header">
-                  <h3><i data-lucide="history"></i> Histórico de Evoluções do Paciente</h3>
+                  <h3><i data-lucide="history"></i> Histórico de evoluções</h3>
                 </div>
                 <div id="listaEvolucoesContainer"></div>
               </div>
@@ -921,7 +905,7 @@
             <div id="subtab-exames" class="subtab-panel hidden">
               <div class="card" style="box-shadow:none; background:var(--white);">
                 <div class="card-header">
-                  <h3><i data-lucide="upload-cloud"></i> Exames &amp; Documentos Privados</h3>
+                  <h3><i data-lucide="upload-cloud"></i> Exames &amp; Anexos</h3>
                 </div>
                 <form id="formUploadDocumento" class="grid-form" style="margin-bottom: 18px;">
                   <div class="form-group">
@@ -2510,7 +2494,7 @@
   <script src="medicamentos.js?v=20261201c"></script>
   <script src="pdf-documentos.js?v=20261216s"></script>
   <script src="documentos.js?v=20261216s"></script>
-  <script src="prontuario.js?v=20261216v"></script>
+  <script src="prontuario.js?v=20261216w"></script>
   <script src="agenda.js?v=20261215q"></script>
   <script src="financeiro.js?v=20261201c"></script>
   <script src="historico.js?v=20261216u"></script>

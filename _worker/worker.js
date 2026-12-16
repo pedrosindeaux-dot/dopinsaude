@@ -256,6 +256,47 @@ async function excluirAtendimentoRegistrado(env, cid, usuarioId, atend, acao, ex
   await registrarLog(env, cid, usuarioId, acao, JSON.stringify({ id: atend.id, data: atend.data, ...snapshotAtendimento(atend), ...extra }));
 }
 
+// Desfaz uma utilização do orçamento (usado por "Desfazer" e ao excluir um item já utilizado).
+// Só quem registrou a utilização ou a Administração. O procedimento volta a Pendente; a evolução
+// gerada recebe uma nota e um id novo (não é apagada); o atendimento util-<proc> (Resumo dia /
+// faturamento) é excluído, com registro no histórico. Retorna { erro, status } ou { atendimentoExcluido }.
+async function desfazerUtilizacaoRegistrada(env, cid, sessao, proc, { motivo = '', rotulo = 'Utilização desfeita' } = {}) {
+  const procId = proc.id;
+  const evolucaoId = `util-evol-${procId}`;
+  const evol = await env.DB.prepare('SELECT * FROM evolucoes_clinicas WHERE id = ? AND clinica_id = ?').bind(evolucaoId, cid).first();
+  const atend = await env.DB.prepare('SELECT * FROM atendimentos WHERE id = ? AND clinica_id = ?').bind(`util-${procId}`, cid).first();
+  // Quem registrou: autor da evolução gerada; utilizações antigas (sem evolução) usam o atendimento ou o executor
+  const registrante = evol?.profissional_id || atend?.criado_por_usuario_id || proc.dentista_id || null;
+  if (sessao.perfil !== 'Administração' && (!registrante || registrante !== sessao.usuario_id)) {
+    return { erro: 'Somente quem registrou a utilização ou a Administração pode desfazê-la ou excluir o item utilizado.', status: 403 };
+  }
+  const voltar = env.DB.prepare(
+    `UPDATE procedimentos_paciente
+     SET utilizado = 0, valor_utilizado = 0, data_utilizacao = NULL, dentista_id = NULL, especialidade = NULL,
+         status = 'Pendente', atualizado_em = datetime('now')
+     WHERE id = ? AND clinica_id = ? AND utilizado = 1`
+  ).bind(procId, cid);
+  const comandos = [voltar];
+  if (evol) {
+    const [aa, mm, dd] = dataHojeBrasilia().split('-');
+    const nota = `\n[${rotulo} em ${dd}/${mm}/${aa} às ${horaAgoraBrasilia()}${sessao.nome ? ` por ${sessao.nome}` : ''}${motivo ? ` — ${motivo}` : ''}]`;
+    comandos.push(env.DB.prepare(
+      `UPDATE evolucoes_clinicas SET id = ?, descricao = descricao || ?, atualizado_em = datetime('now')
+       WHERE id = ? AND clinica_id = ? AND changes() > 0`
+    ).bind(`${evolucaoId}-desfeita-${Date.now()}`, nota, evolucaoId, cid));
+  }
+  const [upd] = await env.DB.batch(comandos);
+  if (!upd?.meta?.changes) return { erro: 'Esta utilização já foi desfeita.', status: 409 };
+  if (atend) {
+    await excluirAtendimentoRegistrado(env, cid, sessao.usuario_id, atend, 'ATENDIMENTO_EXCLUIDO', { motivo: `${rotulo} (orçamento)` });
+  }
+  await registrarLog(env, cid, sessao.usuario_id, 'UTILIZACAO_DESFEITA', JSON.stringify({
+    paciente_id: proc.paciente_id, procedimento: `${proc.dente_fdi ? `Dente ${proc.dente_fdi} — ` : ''}${proc.descricao}`,
+    valor_utilizado: proc.valor_utilizado, data_utilizacao: proc.data_utilizacao, motivo: motivo || rotulo
+  }));
+  return { atendimentoExcluido: Boolean(atend) };
+}
+
 // ==================== AGENDA ====================
 const STATUS_AGENDAMENTO = ['agendado', 'confirmado', 'atendido', 'faltou', 'desmarcado'];
 // Status que liberam o horário (não contam como ocupação da grade)
@@ -3255,6 +3296,20 @@ export default {
 
     if (matchProcItem && request.method === 'DELETE') {
       const [, pacId, procId] = matchProcItem;
+      const proc = await env.DB.prepare(
+        'SELECT * FROM procedimentos_paciente WHERE id = ? AND paciente_id = ? AND clinica_id = ?'
+      ).bind(procId, pacId, cid).first();
+      if (!proc) return responderJson(request, { status: 'ok' }); // já não existe (ex.: exclusão repetida)
+      // Item já utilizado: antes de apagar, desfaz a utilização (tira o atendimento do faturamento
+      // e anota a evolução). Mesmas permissões do "Desfazer".
+      if (Number(proc.utilizado) === 1) {
+        const r = await desfazerUtilizacaoRegistrada(env, cid, sessao, proc, { rotulo: 'Procedimento utilizado excluído do orçamento' });
+        if (r.erro && r.status !== 409) return responderJson(request, { erro: r.erro }, r.status);
+      } else {
+        // Sobra de versões antigas: atendimento da utilização sem o procedimento utilizado
+        const orfao = await env.DB.prepare('SELECT * FROM atendimentos WHERE id = ? AND clinica_id = ?').bind(`util-${procId}`, cid).first();
+        if (orfao) await excluirAtendimentoRegistrado(env, cid, sessao.usuario_id, orfao, 'ATENDIMENTO_EXCLUIDO', { motivo: 'Procedimento excluído do orçamento' });
+      }
       await env.DB.prepare(
         'DELETE FROM procedimentos_paciente WHERE id = ? AND paciente_id = ? AND clinica_id = ?'
       ).bind(procId, pacId, cid).run();
@@ -3363,43 +3418,11 @@ export default {
       if (Number(proc.utilizado) !== 1) {
         return responderJson(request, { erro: 'Este procedimento não está registrado como utilizado.' }, 409);
       }
-      const evolucaoId = `util-evol-${procId}`;
-      const evol = await env.DB.prepare('SELECT * FROM evolucoes_clinicas WHERE id = ? AND clinica_id = ?').bind(evolucaoId, cid).first();
-      const atend = await env.DB.prepare('SELECT * FROM atendimentos WHERE id = ? AND clinica_id = ?').bind(`util-${procId}`, cid).first();
-      // Quem registrou: autor da evolução gerada; utilizações antigas (sem evolução) usam o atendimento ou o executor
-      const registrante = evol?.profissional_id || atend?.criado_por_usuario_id || proc.dentista_id || null;
-      if (sessao.perfil !== 'Administração' && (!registrante || registrante !== sessao.usuario_id)) {
-        return responderJson(request, { erro: 'Somente quem registrou a utilização ou a Administração pode desfazê-la.' }, 403);
-      }
-      const motivo = String(b?.motivo || '').trim().slice(0, 300);
-
-      const voltar = env.DB.prepare(
-        `UPDATE procedimentos_paciente
-         SET utilizado = 0, valor_utilizado = 0, data_utilizacao = NULL, dentista_id = NULL, especialidade = NULL,
-             status = 'Pendente', atualizado_em = datetime('now')
-         WHERE id = ? AND clinica_id = ? AND utilizado = 1`
-      ).bind(procId, cid);
-      const comandos = [voltar];
-      if (evol) {
-        const [aa, mm, dd] = dataHojeBrasilia().split('-');
-        const nota = `\n[Utilização desfeita em ${dd}/${mm}/${aa} às ${horaAgoraBrasilia()}${sessao.nome ? ` por ${sessao.nome}` : ''}${motivo ? ` — ${motivo}` : ''}]`;
-        comandos.push(env.DB.prepare(
-          `UPDATE evolucoes_clinicas SET id = ?, descricao = descricao || ?, atualizado_em = datetime('now')
-           WHERE id = ? AND clinica_id = ? AND changes() > 0`
-        ).bind(`${evolucaoId}-desfeita-${Date.now()}`, nota, evolucaoId, cid));
-      }
-      const [upd] = await env.DB.batch(comandos);
-      if (!upd?.meta?.changes) {
-        return responderJson(request, { erro: 'Esta utilização já foi desfeita.' }, 409);
-      }
-      if (atend) {
-        await excluirAtendimentoRegistrado(env, cid, sessao.usuario_id, atend, 'ATENDIMENTO_EXCLUIDO', { motivo: 'Utilização do orçamento desfeita' });
-      }
-      await registrarLog(env, cid, sessao.usuario_id, 'UTILIZACAO_DESFEITA', JSON.stringify({
-        paciente_id: pacId, procedimento: `${proc.dente_fdi ? `Dente ${proc.dente_fdi} — ` : ''}${proc.descricao}`,
-        valor_utilizado: proc.valor_utilizado, data_utilizacao: proc.data_utilizacao, motivo
-      }));
-      return responderJson(request, { status: 'ok', atendimento_excluido: Boolean(atend) });
+      const r = await desfazerUtilizacaoRegistrada(env, cid, sessao, proc, {
+        motivo: String(b?.motivo || '').trim().slice(0, 300), rotulo: 'Utilização desfeita'
+      });
+      if (r.erro) return responderJson(request, { erro: r.erro }, r.status);
+      return responderJson(request, { status: 'ok', atendimento_excluido: r.atendimentoExcluido });
     }
 
     // 11. PAGAMENTOS DO PACIENTE (CONTROLE DE ORÇAMENTO E SALDO)

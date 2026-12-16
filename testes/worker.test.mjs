@@ -283,3 +283,28 @@ test('desfazer utilização: quem registrou ou a Administração; evolução fic
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM atendimentos').get().n, 0);
   }
 });
+
+test('excluir item já utilizado tira o atendimento do faturamento e anota a evolução', async () => {
+  const { chamar, db } = await novoAmbiente();
+  db.exec("UPDATE clinicas SET modalidade = 'consultorio' WHERE id = 'c1'");
+  const proc = (await chamar('POST', '/pacientes/p1/procedimentos', { descricao: 'Limpeza', valor: 200 })).json.id;
+  await chamar('POST', `/pacientes/p1/procedimentos/${proc}/utilizar`, { valor_utilizado: 200, data_utilizacao: hojeBrasilia() }, 'pro1');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM atendimentos').get().n, 1);
+  assert.equal((await chamar('DELETE', `/pacientes/p1/procedimentos/${proc}`, undefined, 'pro2')).status, 403);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM atendimentos').get().n, 1);
+  assert.equal((await chamar('DELETE', `/pacientes/p1/procedimentos/${proc}`, undefined, 'pro1')).status, 200);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM procedimentos_paciente').get().n, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM atendimentos').get().n, 0);
+  const ev = (await chamar('GET', '/pacientes/p1/evolucoes')).json.evolucoes;
+  assert.equal(ev.length, 1);
+  assert.match(ev[0].descricao, /Procedimento utilizado excluído do orçamento/);
+  assert.equal((await chamar('DELETE', `/pacientes/p1/procedimentos/${proc}`, undefined, 'pro1')).status, 200); // repetido
+
+  // atendimento órfão (versões antigas) sai junto com o procedimento não utilizado
+  const p2 = (await chamar('POST', '/pacientes/p1/procedimentos', { descricao: 'Raspagem', valor: 50 })).json.id;
+  db.prepare(`INSERT INTO atendimentos (id, clinica_id, paciente_id, paciente_nome, data, procedimento, especialidade_nome, forma_pagamento_id, forma_pagamento_nome,
+    valor_pago, valor_final, dentista_venda_id, dentista_exec_id, status_aprovacao) VALUES (?, 'c1', 'p1', 'Paciente Teste', ?, 'Raspagem', '', 'orcamento', 'Orçamento', 50, 50, 'AUSENTE', 'pro1', 'aprovado')`)
+    .run(`util-${p2}`, hojeBrasilia());
+  assert.equal((await chamar('DELETE', `/pacientes/p1/procedimentos/${p2}`)).status, 200);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM atendimentos').get().n, 0);
+});

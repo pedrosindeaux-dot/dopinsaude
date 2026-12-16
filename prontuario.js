@@ -1497,10 +1497,20 @@
 
   async function excluirProcedimento(procId) {
     if (!pacienteAtualId) return;
-    if (!confirm('Deseja excluir este procedimento do planejamento e orçamento?')) return;
+    const proc = procedimentosAtuais.find((p) => p.id === procId);
+    const utilizado = Number(proc?.utilizado) === 1;
+    const consultorio = window.sessaoAtual?.modalidade === 'consultorio';
+    const aviso = utilizado
+      ? 'Este procedimento já foi utilizado. Ao excluir, a utilização é desfeita' +
+        (consultorio ? ' e o valor sai do faturamento (Resumo dia)' : '') +
+        '; a evolução clínica gerada fica no prontuário com a anotação da exclusão.\n\nDeseja excluir?'
+      : 'Deseja excluir este procedimento do planejamento e orçamento?';
+    if (!confirm(aviso)) return;
     try {
       await DopinAPI.excluirProcedimento(pacienteAtualId, procId);
       await carregarDadosProntuario(pacienteAtualId);
+      // Consultório: o faturamento (Resumo dia) vem dos atendimentos — atualiza em segundo plano
+      if (consultorio && typeof carregarDadosDaNuvem === 'function') carregarDadosDaNuvem();
     } catch (err) {
       alert(`Erro ao excluir procedimento: ${err.message}`);
     }

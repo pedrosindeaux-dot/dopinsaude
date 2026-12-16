@@ -315,6 +315,7 @@
   function init() {
     document.querySelectorAll('.input-cpf').forEach(aplicarMascaraCPF);
     configurarFiltrosPacientes();
+    ligarAutosaveOdontograma();
 
     // Menor de idade sem CPF: campos do responsável aparecem/somem conforme idade e CPF
     ['pacNascimento', 'pacCpf'].forEach((id) => {
@@ -458,7 +459,8 @@
     document.getElementById('buscaPaciente')?.addEventListener('input', renderizarListaPacientes);
 
     // Voltar e Editar a partir do Prontuário
-    document.getElementById('btnVoltarListaPacientes')?.addEventListener('click', () => comTransicao(() => {
+    document.getElementById('btnVoltarListaPacientes')?.addEventListener('click', () => comTransicao(async () => {
+      await salvarTodosOsDentes(); // não perde o que foi digitado no odontograma
       document.getElementById('viewProntuarioPaciente').classList.add('hidden');
       document.getElementById('viewListaPacientes').classList.remove('hidden');
       renderizarListaPacientes();
@@ -539,7 +541,7 @@
       registrandoUtilizacao = true;
       if (botao) botao.disabled = true;
       try {
-        await DopinAPI.utilizarProcedimento(pacienteAtualId, procId, {
+        const resUtil = await DopinAPI.utilizarProcedimento(pacienteAtualId, procId, {
           // Consultório: profissional único (o próprio login); sem escolha de especialidade
           dentista_id: consultorio ? (window.sessaoAtual?.dentistaId || '') : document.getElementById('utilProcDentista').value,
           especialidade: consultorio ? '' : document.getElementById('utilProcEsp').value,
@@ -548,6 +550,11 @@
         });
         document.getElementById('modalUtilizarProc').classList.add('hidden');
         await carregarDadosProntuario(pacienteAtualId);
+        const evolId = resUtil?.evolucao_id;
+        avisoRapido('Utilização registrada e lançada na Evolução Clínica.', {
+          rotulo: 'Ver evolução',
+          acao: () => comTransicao(() => ativarSubAba('evolucao')).then(() => destacarEvolucao(evolId))
+        });
         // Consultório: a utilização vira atendimento no Resumo dia — atualiza os dados gerais em segundo plano
         if (consultorio && typeof carregarDadosDaNuvem === 'function') carregarDadosDaNuvem();
       } catch (err) {
@@ -988,6 +995,8 @@
 
   async function carregarDadosProntuario(pacienteId) {
     try {
+      // Antes de buscar de novo, termina de gravar o que foi digitado nas linhas do odontograma
+      await salvarTodosOsDentes();
       const [resProc, resPag, resEvol, resDocs] = await Promise.all([
         DopinAPI.listarProcedimentos(pacienteId),
         DopinAPI.listarPagamentosPaciente(pacienteId),
@@ -1033,26 +1042,45 @@
   }
 
   // ==================== 2. ODONTOGRAMA FDI + PROCEDIMENTOS ADICIONAIS ====================
-  function renderizarOdontograma() {
-    const mapaDentes = {};
+  // Vínculo dente/caixa <-> item de "Procedimentos do Orçamento":
+  // cada linha do odontograma (uma por posição, ex.: "15 / 55") fica presa a UM procedimento ainda
+  // não utilizado (linhasDente[pos].procId). Esse registro É o item do orçamento (não há cópia).
+  // - Digitar: salva sozinho após ESPERA_AUTOSAVE ms sem digitar (ou ao sair do campo). O id do item
+  //   novo é gerado aqui, então reenvio/modo offline nunca duplica; editar de novo atualiza o mesmo item.
+  // - Apagar o texto: o item vinculado é excluído do orçamento.
+  // - Os envios de cada linha vão em fila (um de cada vez), na ordem em que foram feitos.
+  // - Depois de "Registrar utilização" o item se solta da linha (continua no orçamento como utilizado)
+  //   e a linha fica livre para um novo procedimento no mesmo dente.
+  const ESPERA_AUTOSAVE = 800;
+  const linhasDente = {}; // pos -> { procId, gravado, timer, fila, enviado }
+
+  function estadoLinha(pos) {
+    if (!linhasDente[pos]) linhasDente[pos] = { procId: null, gravado: false, timer: null, fila: Promise.resolve(), enviado: '' };
+    return linhasDente[pos];
+  }
+
+  // Item de cada posição: o mais recente ainda não utilizado (linha) e o mais recente de todos (cor da arcada)
+  function mapasDoOdontograma() {
+    const daLinha = {};
+    const daArcada = {};
     procedimentosAtuais
       .filter((p) => p.dente_fdi)
       .forEach((p) => {
         const pos = posicaoDoDente(p.dente_fdi);
-        // Se a mesma posição tiver os dois registros, a linha mostra o mais recente
-        mapaDentes[pos] = p;
+        daArcada[pos] = p;
+        if (Number(p.utilizado) !== 1) daLinha[pos] = p;
       });
-    // Escolhas de linhas ainda sem registro valem só para o paciente aberto
-    if (pacienteDasEscolhas !== pacienteAtualId) {
-      Object.keys(denteEscolhido).forEach((k) => delete denteEscolhido[k]);
-      pacienteDasEscolhas = pacienteAtualId;
-    }
-    Object.entries(mapaDentes).forEach(([pos, p]) => { denteEscolhido[pos] = String(p.dente_fdi); });
+    return { daLinha, daArcada };
+  }
 
+  const assinaturaLinha = (d) => (d.descricao ? `${d.dente}|${d.descricao}|${d.valor}|${d.status}` : '');
+
+  function renderizarArcadas() {
+    const { daArcada } = mapasDoOdontograma();
     const renderArcada = (lista) =>
       lista
         .map((num) => {
-          const item = mapaDentes[num];
+          const item = daArcada[num];
           const dec = deciduoDe(num);
           const ehDec = !!(item && dec && String(item.dente_fdi) === dec);
           const stClass = item ? `st-${classeStatus(item.status)}` : '';
@@ -1073,14 +1101,37 @@
     const infEl = document.getElementById('arcadaInferior');
     if (supEl) supEl.innerHTML = renderArcada(ARCADA_SUP);
     if (infEl) infEl.innerHTML = renderArcada(ARCADA_INF);
+  }
+
+  function renderizarOdontograma() {
+    const { daLinha, daArcada } = mapasDoOdontograma();
+    // Escolhas de linhas e vínculos valem só para o paciente aberto
+    if (pacienteDasEscolhas !== pacienteAtualId) {
+      Object.keys(denteEscolhido).forEach((k) => delete denteEscolhido[k]);
+      Object.keys(linhasDente).forEach((k) => delete linhasDente[k]);
+      pacienteDasEscolhas = pacienteAtualId;
+    }
+    Object.entries(daArcada).forEach(([pos, p]) => { denteEscolhido[pos] = String(p.dente_fdi); });
+    Object.entries(daLinha).forEach(([pos, p]) => { denteEscolhido[pos] = String(p.dente_fdi); });
+
+    renderizarArcadas();
 
     const quadContainer = document.getElementById('odontoQuadrantes');
     if (quadContainer) {
       quadContainer.innerHTML = QUADRANTES_FDI.map((q) => {
         const linhas = q.dentes
           .map((num) => {
-            const reg = mapaDentes[num];
-            const procId = reg ? reg.id : '';
+            const reg = daLinha[num];
+            const ultimoUtilizado = !reg && daArcada[num] && Number(daArcada[num].utilizado) === 1 ? daArcada[num] : null;
+            // Vínculo da linha com o item do orçamento (o servidor é a referência ao redesenhar)
+            const est = estadoLinha(num);
+            if (!est.timer) {
+              est.procId = reg ? reg.id : null;
+              est.gravado = Boolean(reg);
+              est.enviado = reg
+                ? assinaturaLinha({ dente: String(reg.dente_fdi), descricao: reg.descricao, valor: Number(reg.valor || 0), status: reg.status })
+                : '';
+            }
             const desc = reg ? reg.descricao : '';
             const val = reg ? Number(reg.valor || 0) : '';
             const st = reg ? reg.status : 'Pendente';
@@ -1093,14 +1144,14 @@
                 `<button type="button" id="odDente_${num}_${dec}" class="${escolhido === dec ? 'ativo' : ''}" onclick="ProntuarioModule.escolherDente('${num}', '${dec}')">${dec}</button>` +
                 `</span>`
               : `<span class="tooth-badge">${num}</span>`;
-            const btnDel = reg
-              ? `<button type="button" class="btn-danger-sm" title="Excluir procedimento" onclick="ProntuarioModule.excluirProcedimento('${window.escapeHTML(procId)}')">×</button>`
+            const dicaUtilizado = ultimoUtilizado
+              ? ` title="${window.escapeHTML(`Último no dente ${ultimoUtilizado.dente_fdi}: ${ultimoUtilizado.descricao} (utilizado em ${fmtDataBR(ultimoUtilizado.data_utilizacao)}). Digite para orçar um novo procedimento.`)}"`
               : '';
 
             return `
               <div class="tooth-plan-row" id="toothRow_${num}">
                 ${badge}
-                <input type="text" id="odDesc_${num}" value="${window.escapeHTML(desc)}" placeholder="O que fazer no dente ${escolhido}..." />
+                <input type="text" id="odDesc_${num}" value="${window.escapeHTML(desc)}" placeholder="O que fazer no dente ${escolhido}..." autocomplete="off"${dicaUtilizado} />
                 <input type="number" id="odVal_${num}" step="0.01" min="0" value="${val}" placeholder="R$ 0,00" />
                 <select id="odStatus_${num}">
                   <option value="Pendente" ${st === 'Pendente' ? 'selected' : ''}>Pendente</option>
@@ -1108,8 +1159,8 @@
                   <option value="Realizado" ${st === 'Realizado' ? 'selected' : ''}>Realizado</option>
                 </select>
                 <div class="item-actions">
-                  <button type="button" class="btn-edit-sm" onclick="ProntuarioModule.salvarDente('${num}', '${window.escapeHTML(procId)}')">Salvar</button>
-                  ${btnDel}
+                  <span class="tooth-autosave" id="odInfo_${num}" aria-live="polite">${ultimoUtilizado ? '✓ utilizado' : ''}</span>
+                  <button type="button" id="odDel_${num}" class="btn-danger-sm${reg ? '' : ' hidden'}" title="Tirar do orçamento" onclick="ProntuarioModule.limparDente('${num}')">×</button>
                 </div>
               </div>`;
           })
@@ -1167,30 +1218,176 @@
     });
     const inp = document.getElementById(`odDesc_${pos}`);
     if (inp) inp.placeholder = `O que fazer no dente ${num}...`;
+    // Já tem procedimento na linha: o item do orçamento passa para o dente escolhido
+    if (inp && inp.value.trim()) agendarSalvarDente(pos, 0);
   }
 
-  async function salvarDente(pos, procId) {
-    if (!pacienteAtualId) return;
-    const num = denteEscolhido[pos] || pos;
-    const descricao = document.getElementById(`odDesc_${pos}`).value.trim();
-    const valor = Number(document.getElementById(`odVal_${pos}`).value) || 0;
-    const status = document.getElementById(`odStatus_${pos}`).value;
+  // ---------- Salvamento automático das linhas do odontograma ----------
+  function lerLinhaDente(pos) {
+    return {
+      dente: denteEscolhido[pos] || pos,
+      descricao: (document.getElementById(`odDesc_${pos}`)?.value || '').trim(),
+      valor: Number(document.getElementById(`odVal_${pos}`)?.value) || 0,
+      status: document.getElementById(`odStatus_${pos}`)?.value || 'Pendente'
+    };
+  }
 
-    if (!descricao) {
-      alert(`Digite o procedimento necessário para o dente ${num} antes de salvar.`);
+  function mostrarEstadoLinha(pos, estado, detalhe = '') {
+    const info = document.getElementById(`odInfo_${pos}`);
+    const textos = {
+      digitando: 'Salvando…',
+      salvando: 'Salvando…',
+      salvo: '✓ Salvo',
+      removido: 'Removido',
+      erro: 'Erro ↻',
+      '': ''
+    };
+    if (info) {
+      info.textContent = textos[estado] ?? '';
+      info.className = `tooth-autosave${estado === 'erro' ? ' erro' : ''}${estado === 'salvo' || estado === 'removido' ? ' ok' : ''}`;
+      const dicas = { removido: 'Removido de Procedimentos do Orçamento', salvo: 'Salvo em Procedimentos do Orçamento' };
+      info.title = estado === 'erro' ? `Erro ao salvar: ${detalhe}\nClique para tentar de novo.` : dicas[estado] || '';
+      info.onclick = estado === 'erro' ? () => agendarSalvarDente(pos, 0) : null;
+    }
+    document.getElementById(`odDel_${pos}`)?.classList.toggle('hidden', !linhasDente[pos]?.procId);
+  }
+
+  function agendarSalvarDente(pos, espera = ESPERA_AUTOSAVE) {
+    const est = estadoLinha(pos);
+    clearTimeout(est.timer);
+    mostrarEstadoLinha(pos, 'digitando');
+    est.timer = setTimeout(() => {
+      est.timer = null;
+      enfileirarSalvarDente(pos);
+    }, espera);
+  }
+
+  // Envia já o que estiver esperando o tempo de digitação (ao sair do campo, trocar de tela etc.)
+  function salvarDenteAgora(pos) {
+    const est = linhasDente[pos];
+    if (!est) return Promise.resolve();
+    if (est.timer) {
+      clearTimeout(est.timer);
+      est.timer = null;
+      return enfileirarSalvarDente(pos);
+    }
+    return est.fila;
+  }
+
+  function salvarTodosOsDentes() {
+    return Promise.all(Object.keys(linhasDente).map((pos) => salvarDenteAgora(pos)));
+  }
+
+  function enfileirarSalvarDente(pos) {
+    const est = estadoLinha(pos);
+    const pacId = pacienteAtualId;
+    const dados = lerLinhaDente(pos); // lido agora: cada envio leva o que estava na tela naquele momento
+    est.fila = est.fila.then(() => sincronizarDente(pacId, pos, est, dados)).catch(() => {});
+    return est.fila;
+  }
+
+  const novoIdProcedimento = () =>
+    (window.DopinOffline?.novoId ? window.DopinOffline.novoId() : crypto.randomUUID());
+
+  async function sincronizarDente(pacId, pos, est, dados) {
+    const assinatura = assinaturaLinha(dados);
+    const naTela = () => pacId === pacienteAtualId;
+    if (assinatura === est.enviado) {
+      if (naTela()) mostrarEstadoLinha(pos, est.procId ? 'salvo' : '');
       return;
     }
-
+    if (naTela()) mostrarEstadoLinha(pos, 'salvando');
     try {
-      if (procId) {
-        await DopinAPI.atualizarProcedimento(pacienteAtualId, procId, { dente_fdi: num, descricao, valor, status });
-      } else {
-        await DopinAPI.criarProcedimento(pacienteAtualId, { dente_fdi: num, descricao, valor, status });
+      if (!dados.descricao) {
+        // Caixa vazia = sem procedimento: tira o item vinculado do orçamento
+        if (est.procId) {
+          const id = est.procId;
+          await DopinAPI.excluirProcedimento(pacId, id);
+          est.procId = null;
+          est.gravado = false;
+          if (naTela()) procedimentosAtuais = procedimentosAtuais.filter((p) => p.id !== id);
+        }
+        est.enviado = '';
+        if (naTela()) {
+          mostrarEstadoLinha(pos, 'removido');
+          atualizarResumoDoOrcamento();
+        }
+        return;
       }
-      await carregarDadosProntuario(pacienteAtualId);
+
+      const payload = { dente_fdi: dados.dente, descricao: dados.descricao, valor: dados.valor, status: dados.status };
+      if (!est.procId) est.procId = novoIdProcedimento();
+      if (!est.gravado) {
+        // POST com id fixo: se já tinha chegado ao servidor, ele avisa e a alteração vai por PUT
+        const res = await DopinAPI.criarProcedimento(pacId, { id: est.procId, ...payload });
+        if (res?.ja_registrado) await DopinAPI.atualizarProcedimento(pacId, est.procId, payload);
+        est.gravado = true;
+      } else {
+        await DopinAPI.atualizarProcedimento(pacId, est.procId, payload);
+      }
+      est.enviado = assinatura;
+
+      if (naTela()) {
+        const atual = procedimentosAtuais.find((p) => p.id === est.procId);
+        if (atual) Object.assign(atual, payload);
+        else procedimentosAtuais.push({ id: est.procId, paciente_id: pacId, ...payload, utilizado: 0, criado_em: new Date().toISOString() });
+        mostrarEstadoLinha(pos, 'salvo');
+        atualizarResumoDoOrcamento();
+      }
     } catch (err) {
-      alert(`Erro ao salvar dente ${num}: ${err.message}`);
+      if (naTela()) mostrarEstadoLinha(pos, 'erro', err.message);
     }
+  }
+
+  // Atualiza orçamento e cores da arcada sem redesenhar as caixas (não atrapalha quem está digitando)
+  function atualizarResumoDoOrcamento() {
+    renderizarArcadas();
+    renderizarOrcamento();
+  }
+
+  // Botão "×" da linha: apaga a caixa, o que tira o item do orçamento
+  function limparDente(pos) {
+    const inp = document.getElementById(`odDesc_${pos}`);
+    if (!inp || !inp.value.trim()) return;
+    if (!confirm(`Tirar o procedimento do dente ${denteEscolhido[pos] || pos} do orçamento?`)) return;
+    inp.value = '';
+    const val = document.getElementById(`odVal_${pos}`);
+    if (val) val.value = '';
+    agendarSalvarDente(pos, 0);
+  }
+
+  // Compatibilidade com chamadas antigas (botão "Salvar" da linha)
+  function salvarDente(pos) {
+    return salvarDenteAgora(pos);
+  }
+
+  // Ouvintes únicos no container das linhas (o conteúdo é redesenhado)
+  function ligarAutosaveOdontograma() {
+    const quad = document.getElementById('odontoQuadrantes');
+    if (!quad || quad.dataset.autosave) return;
+    quad.dataset.autosave = '1';
+    const posDoCampo = (el) => (el?.id || '').match(/^od(Desc|Val|Status)_(\d{2})$/)?.[2] || null;
+    quad.addEventListener('input', (e) => {
+      const pos = posDoCampo(e.target);
+      if (pos && e.target.tagName === 'INPUT') agendarSalvarDente(pos);
+    });
+    quad.addEventListener('change', (e) => {
+      const pos = posDoCampo(e.target);
+      if (pos && e.target.tagName === 'SELECT') agendarSalvarDente(pos, 0);
+    });
+    quad.addEventListener('focusout', (e) => {
+      const pos = posDoCampo(e.target);
+      if (pos) salvarDenteAgora(pos);
+    });
+    quad.addEventListener('keydown', (e) => {
+      const pos = posDoCampo(e.target);
+      if (pos && e.key === 'Enter') {
+        e.preventDefault();
+        salvarDenteAgora(pos);
+      }
+    });
+    // Fechou/recarregou a página com algo esperando: envia na hora
+    window.addEventListener('pagehide', () => { salvarTodosOsDentes(); });
   }
 
   async function salvarProcedimentoAdicional(procId) {
@@ -1365,7 +1562,9 @@
     });
   }
 
-  function abrirModalUtilizar(procId) {
+  async function abrirModalUtilizar(procId) {
+    // O item pode ter acabado de ser digitado no odontograma: garante que já está gravado
+    await salvarTodosOsDentes();
     const proc = procedimentosAtuais.find((p) => p.id === procId);
     if (!proc) return;
 
@@ -1423,7 +1622,7 @@
     container.innerHTML = evolucoesAtuais
       .map(
         (ev) => `
-        <div class="evolucao-card">
+        <div class="evolucao-card" data-evol-id="${window.escapeHTML(ev.id)}">
           <div class="evolucao-card-head">
             <div>
               <span class="evolucao-data">${fmtDataBR(ev.data_atendimento)}</span>
@@ -1438,6 +1637,45 @@
         </div>`
       )
       .join('');
+  }
+
+  // Destaca por alguns segundos a evolução recém-lançada (ex.: pela utilização do orçamento)
+  function destacarEvolucao(evolId) {
+    if (!evolId) return;
+    if (document.getElementById('subtab-evolucao')?.classList.contains('hidden')) return;
+    const card = [...document.querySelectorAll('#listaEvolucoesContainer .evolucao-card')].find((c) => c.dataset.evolId === evolId);
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.add('evolucao-nova');
+    setTimeout(() => card.classList.remove('evolucao-nova'), 4000);
+  }
+
+  // Aviso curto no canto da tela (some sozinho)
+  function avisoRapido(texto, botao = null) {
+    let caixa = document.getElementById('dopinAvisoRapido');
+    if (!caixa) {
+      caixa = document.createElement('div');
+      caixa.id = 'dopinAvisoRapido';
+      caixa.className = 'aviso-rapido no-print';
+      caixa.setAttribute('role', 'status');
+      document.body.appendChild(caixa);
+    }
+    caixa.innerHTML = `<i data-lucide="check-circle-2"></i><span></span>`;
+    caixa.querySelector('span').textContent = texto;
+    if (botao) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = botao.rotulo;
+      b.addEventListener('click', () => {
+        caixa.classList.remove('visivel');
+        botao.acao();
+      });
+      caixa.appendChild(b);
+    }
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+    caixa.classList.add('visivel');
+    clearTimeout(avisoRapido.t);
+    avisoRapido.t = setTimeout(() => caixa.classList.remove('visivel'), 6000);
   }
 
   function editarEvolucao(evolId) {
@@ -1646,6 +1884,7 @@
     focarDente,
     escolherDente,
     salvarDente,
+    limparDente,
     salvarProcedimentoAdicional,
     excluirProcedimento,
     abrirModalUtilizar,

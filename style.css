@@ -1419,7 +1419,7 @@ tfoot tr.row-total td {
 
 .tooth-plan-row {
   display: grid;
-  grid-template-columns: 62px 1fr 88px 115px auto;
+  grid-template-columns: 62px 1fr 88px 115px 92px;
   gap: 6px;
   align-items: center;
   margin-bottom: 6px;
@@ -4124,4 +4124,66 @@ table.tabela-cards#tabelaDocumentos td > .item-actions {
 .doc-print-root .sol-caixa { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border: 1.5px solid #06283d; border-radius: 3px; font-size: 0.75rem; font-weight: 700; color: #06283d; flex: 0 0 auto; }
 @media screen and (max-width: 760px) {
   .doc-print-root .sol-dados, .doc-print-root .sol-checklist { grid-template-columns: 1fr; }
+}
+
+/* Odontograma: situação do salvamento automático de cada linha */
+.tooth-plan-row .item-actions {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+.tooth-autosave {
+  font-size: 0.72rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  white-space: nowrap;
+  min-width: 0;
+}
+.tooth-autosave.ok { color: var(--success); }
+.tooth-autosave.erro { color: var(--danger); cursor: pointer; text-decoration: underline; }
+
+/* Evolução recém-lançada pela utilização do orçamento */
+.evolucao-card.evolucao-nova {
+  background: var(--turquoise-50);
+  border-color: var(--turquoise-500);
+  transition: background 0.4s ease;
+}
+
+/* Aviso curto (confirmação) no canto da tela */
+.aviso-rapido {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(420px, calc(100vw - 40px));
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--petrol-800);
+  color: var(--white);
+  box-shadow: var(--shadow);
+  font-size: 0.88rem;
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.aviso-rapido.visivel { opacity: 1; transform: translateY(0); pointer-events: auto; }
+.aviso-rapido svg { width: 18px; height: 18px; color: var(--turquoise-500); flex-shrink: 0; }
+.aviso-rapido button {
+  margin-left: auto;
+  background: transparent;
+  border: 1px solid var(--turquoise-500);
+  color: var(--turquoise-100);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+@media (max-width: 768px) {
+  /* Celular: a 3ª linha (situação + ×) some quando não há nada para mostrar */
+  .tooth-plan-row .item-actions:has(.tooth-autosave:empty):not(:has(button:not(.hidden))) { display: none; }
 }

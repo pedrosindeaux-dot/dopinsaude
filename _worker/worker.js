@@ -62,6 +62,11 @@ function dataHojeBrasilia() {
   return agora.toISOString().slice(0, 10);
 }
 
+// Hora atual em Brasília (HH:MM), para textos gravados no prontuário
+function horaAgoraBrasilia() {
+  return new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(11, 16);
+}
+
 // ==================== PACIENTES: CPF, STATUS DE CADASTRO E PRIVACIDADE ====================
 const normalizarCPF = (cpf) => String(cpf || '').replace(/\D/g, '');
 
@@ -3234,6 +3239,8 @@ export default {
     if (matchProcItem && request.method === 'PUT') {
       const [, pacId, procId] = matchProcItem;
       const b = await request.json().catch(() => null);
+      // Sem descrição o item não é um procedimento válido: o odontograma apaga (DELETE) em vez de salvar vazio
+      if (!String(b?.descricao || '').trim()) return responderJson(request, { erro: 'Descrição do procedimento é obrigatória.' }, 400);
       const statusVal = ['Pendente', 'Em andamento', 'Realizado'].includes(b?.status) ? b.status : 'Pendente';
       // dente_fdi opcional: permite trocar entre o permanente e o decíduo da mesma posição (ex.: 15 <-> 55)
       const denteNovo = /^([1-4][1-8]|[5-8][1-5])$/.test(String(b?.dente_fdi ?? '')) ? String(b.dente_fdi) : null;
@@ -3279,6 +3286,27 @@ export default {
          WHERE id = ? AND clinica_id = ? AND COALESCE(utilizado, 0) = 0`
       ).bind(valorUtilizado, dataUtil, profissionalId, b?.especialidade || '', procId, cid);
 
+      // A utilização também entra na Evolução Clínica do paciente, na mesma transação.
+      // ID fixo por procedimento + INSERT OR IGNORE = uma única evolução por procedimento utilizado.
+      // Autor = quem registrou a utilização (é quem poderá editar o texto depois).
+      const evolucaoId = `util-evol-${procId}`;
+      let nomeExecutor = '';
+      if (profissionalId && profissionalId !== sessao.usuario_id) {
+        const dent = await env.DB.prepare('SELECT nome FROM usuarios WHERE id = ? AND clinica_id = ?').bind(profissionalId, cid).first();
+        nomeExecutor = dent?.nome || '';
+      }
+      const [aa, mm, dd] = String(dataUtil).split('-');
+      const textoEvolucao = [
+        `Procedimento realizado — ${proc.dente_fdi ? `Dente ${proc.dente_fdi}: ` : ''}${proc.descricao || 'Procedimento'}.`,
+        nomeExecutor ? `Profissional: ${nomeExecutor}.` : '',
+        b?.especialidade ? `Especialidade: ${b.especialidade}.` : '',
+        `Utilização registrada no orçamento em ${dd}/${mm}/${aa} às ${horaAgoraBrasilia()}.`
+      ].filter(Boolean).join('\n');
+      const sqlEvolucao = env.DB.prepare(
+        `INSERT OR IGNORE INTO evolucoes_clinicas (id, clinica_id, paciente_id, profissional_id, profissional_nome, data_atendimento, descricao)
+         SELECT ?, ?, ?, ?, ?, ?, ? WHERE changes() > 0`
+      ).bind(evolucaoId, cid, pacId, sessao.usuario_id, sessao.nome || '', dataUtil, textoEvolucao);
+
       // Consultório: a utilização também vira atendimento do dia (Resumo dia / total faturado).
       // ID fixo por procedimento + INSERT OR IGNORE = nunca duplica, mesmo com reenvio ou recarga.
       if ((await modalidadeDaClinica(env, cid)) === 'consultorio') {
@@ -3299,20 +3327,24 @@ export default {
             `util-${procId}`, cid, pacId, pac?.nome || '', dataUtil, descricaoProc, b?.especialidade || '',
             valorUtilizado, valorUtilizado, profissionalId, valorUtilizado, valorUtilizado, sessao.usuario_id
           );
-        // Mesma transação: só cria o atendimento se o procedimento acabou de ser marcado como utilizado
-        const [upd, ins] = await env.DB.batch([marcarUtilizado, sqlAtendimento('WHERE changes() > 0')]);
+        // Mesma transação: só cria evolução e atendimento se o procedimento acabou de ser marcado como utilizado
+        const [upd, , ins] = await env.DB.batch([
+          marcarUtilizado,
+          sqlEvolucao,
+          sqlAtendimento('WHERE changes() > 0') // changes() aqui = evolução recém-criada
+        ]);
         if (!upd?.meta?.changes) {
           return responderJson(request, { erro: 'Este procedimento já foi lançado como utilizado (evitando duplicidade).' }, 409);
         }
         if (!ins?.meta?.changes) await sqlAtendimento('').run(); // garantia; o ID fixo impede duplicar
-        return responderJson(request, { status: 'ok', atendimento_id: `util-${procId}` });
+        return responderJson(request, { status: 'ok', atendimento_id: `util-${procId}`, evolucao_id: evolucaoId });
       }
 
-      const upd = await marcarUtilizado.run();
+      const [upd] = await env.DB.batch([marcarUtilizado, sqlEvolucao]);
       if (!upd?.meta?.changes) {
         return responderJson(request, { erro: 'Este procedimento já foi lançado como utilizado (evitando duplicidade).' }, 409);
       }
-      return responderJson(request, { status: 'ok' });
+      return responderJson(request, { status: 'ok', evolucao_id: evolucaoId });
     }
 
     // 11. PAGAMENTOS DO PACIENTE (CONTROLE DE ORÇAMENTO E SALDO)

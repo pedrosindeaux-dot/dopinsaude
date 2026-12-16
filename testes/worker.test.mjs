@@ -211,3 +211,41 @@ test('procedimento do dente pode trocar entre permanente e decíduo (15 <-> 55)'
   await chamar('PUT', `/pacientes/p1/procedimentos/${criado.json.id}`, { dente_fdi: '58', descricao: 'Restauração', valor: 100 });
   assert.equal(dente(), '55'); // 58 não existe na dentição decídua
 });
+
+test('odontograma: apagar a descrição não salva item vazio (o item sai do orçamento pelo DELETE)', async () => {
+  const { chamar, db } = await novoAmbiente();
+  const id = '11111111-2222-4333-8444-555555555555';
+  assert.equal((await chamar('POST', '/pacientes/p1/procedimentos', { id, dente_fdi: '16', descricao: 'Coroa', valor: 900 })).status, 201);
+  // reenvio com o mesmo id (autossalvamento/offline) não duplica
+  assert.equal((await chamar('POST', '/pacientes/p1/procedimentos', { id, dente_fdi: '16', descricao: 'Coroa', valor: 900 })).json.ja_registrado, true);
+  assert.equal((await chamar('PUT', `/pacientes/p1/procedimentos/${id}`, { descricao: '   ', valor: 0 })).status, 400);
+  assert.equal(db.prepare('SELECT descricao FROM procedimentos_paciente WHERE id = ?').get(id).descricao, 'Coroa');
+  await chamar('DELETE', `/pacientes/p1/procedimentos/${id}`);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM procedimentos_paciente').get().n, 0);
+});
+
+test('registrar utilização lança uma única evolução clínica (autor = quem registrou)', async () => {
+  for (const modalidade of ['clinica', 'consultorio']) {
+    const { chamar, db } = await novoAmbiente();
+    if (modalidade === 'consultorio') db.exec("UPDATE clinicas SET modalidade = 'consultorio' WHERE id = 'c1'");
+    const proc = await chamar('POST', '/pacientes/p1/procedimentos', { dente_fdi: '55', descricao: 'Restauração', valor: 150 });
+    const r = await chamar('POST', `/pacientes/p1/procedimentos/${proc.json.id}/utilizar`, {
+      dentista_id: 'pro2', especialidade: 'CLINICO', valor_utilizado: 150, data_utilizacao: hojeBrasilia()
+    }, 'pro1');
+    assert.equal(r.status, 200, modalidade);
+    assert.equal(r.json.evolucao_id, `util-evol-${proc.json.id}`);
+    const evols = (await chamar('GET', '/pacientes/p1/evolucoes')).json.evolucoes;
+    assert.equal(evols.length, 1);
+    assert.equal(evols[0].profissional_id, 'pro1');
+    assert.equal(evols[0].data_atendimento, hojeBrasilia());
+    assert.match(evols[0].descricao, /Dente 55: Restauração/);
+    assert.match(evols[0].descricao, /Profissional: Dr\. Bruno/);
+    // segundo clique: recusado e sem nova evolução
+    assert.equal((await chamar('POST', `/pacientes/p1/procedimentos/${proc.json.id}/utilizar`, { valor_utilizado: 150 }, 'pro1')).status, 409);
+    assert.equal((await chamar('GET', '/pacientes/p1/evolucoes')).json.evolucoes.length, 1);
+    const atend = db.prepare("SELECT COUNT(*) AS n FROM atendimentos WHERE id = ?").get(`util-${proc.json.id}`).n;
+    assert.equal(atend, modalidade === 'consultorio' ? 1 : 0);
+    // quem registrou pode editar o texto da evolução
+    assert.equal((await chamar('PUT', `/pacientes/p1/evolucoes/${evols[0].id}`, { data_atendimento: hojeBrasilia(), descricao: 'Ajustado' }, 'pro1')).status, 200);
+  }
+});

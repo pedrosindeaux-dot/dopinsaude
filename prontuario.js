@@ -1453,7 +1453,10 @@
             const labelDente = p.dente_fdi ? `Dente ${window.escapeHTML(p.dente_fdi)}` : 'Geral';
             const utilCol =
               Number(p.utilizado) === 1
-                ? `<span class="status-tag realizado">✓ Utilizado (${window.fmtBRL(p.valor_utilizado)} em ${fmtDataBR(p.data_utilizacao)})</span>`
+                ? `<span class="status-tag realizado">✓ Utilizado (${window.fmtBRL(p.valor_utilizado)} em ${fmtDataBR(p.data_utilizacao)})</span>` +
+                  (podeDesfazerUtilizacao(p)
+                    ? ` <button type="button" class="btn-edit-sm" title="Desfazer a utilização (clique errado)" onclick="ProntuarioModule.desfazerUtilizacao('${window.escapeHTML(p.id)}')">Desfazer</button>`
+                    : '')
                 : `<button type="button" class="btn-success-sm" onclick="ProntuarioModule.abrirModalUtilizar('${window.escapeHTML(p.id)}')">Registrar Utilização</button>`;
 
             return `
@@ -1588,6 +1591,45 @@
       .join('');
 
     document.getElementById('modalUtilizarProc').classList.remove('hidden');
+  }
+
+  // Desfazer utilização: quem registrou (autor da evolução gerada) ou a Administração. O servidor confere.
+  function podeDesfazerUtilizacao(proc) {
+    const s = window.sessaoAtual || {};
+    if (s.perfil === 'Administração') return true;
+    const meuId = s.usuarioId || s.dentistaId || s.recepcaoId;
+    const evol = evolucoesAtuais.find((e) => e.id === `util-evol-${proc.id}`);
+    const registrante = evol ? evol.profissional_id : proc.dentista_id;
+    return Boolean(meuId) && registrante === meuId;
+  }
+
+  let desfazendoUtilizacao = false;
+  async function desfazerUtilizacao(procId) {
+    if (!pacienteAtualId || desfazendoUtilizacao) return;
+    const proc = procedimentosAtuais.find((p) => p.id === procId);
+    if (!proc || Number(proc.utilizado) !== 1) return;
+    const nome = `${proc.dente_fdi ? `Dente ${proc.dente_fdi} — ` : ''}${proc.descricao}`;
+    const consultorio = window.sessaoAtual?.modalidade === 'consultorio';
+    const motivo = prompt(
+      `Desfazer a utilização de "${nome}"?\n\n` +
+        'O procedimento volta para Pendente no orçamento. A evolução clínica gerada continua no prontuário com a anotação "Utilização desfeita"' +
+        (consultorio ? ', e o atendimento sai do Resumo dia' : '') +
+        '.\n\nMotivo (opcional):',
+      ''
+    );
+    if (motivo === null) return;
+    desfazendoUtilizacao = true;
+    try {
+      await DopinAPI.desfazerUtilizacaoProcedimento(pacienteAtualId, procId, { motivo: motivo.trim() });
+      await carregarDadosProntuario(pacienteAtualId);
+      avisoRapido('Utilização desfeita. O procedimento voltou para Pendente.');
+      if (consultorio && typeof carregarDadosDaNuvem === 'function') carregarDadosDaNuvem();
+    } catch (err) {
+      alert(`Erro ao desfazer utilização: ${err.message}`);
+      if (err.status === 409) await carregarDadosProntuario(pacienteAtualId);
+    } finally {
+      desfazendoUtilizacao = false;
+    }
   }
 
   async function excluirPagamentoPaciente(pagId) {
@@ -1888,6 +1930,7 @@
     salvarProcedimentoAdicional,
     excluirProcedimento,
     abrirModalUtilizar,
+    desfazerUtilizacao,
     imprimirOrcamentoPaciente,
     excluirPagamentoPaciente,
     editarEvolucao,

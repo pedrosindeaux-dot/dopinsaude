@@ -3347,6 +3347,61 @@ export default {
       return responderJson(request, { status: 'ok', evolucao_id: evolucaoId });
     }
 
+    // Desfazer "Registrar utilização" (clique errado): quem registrou ou a Administração.
+    // - O procedimento volta a "Pendente", sem utilização, e reaparece na linha do dente.
+    // - A evolução gerada NÃO é apagada (excluir evolução continua só com a Administração): recebe a
+    //   nota "Utilização desfeita" e um id novo, para que um novo registro gere a sua própria evolução.
+    // - Consultório: o atendimento util-<proc> sai do Resumo dia (com registro no histórico).
+    const matchProcDesfazer = path.match(/^\/pacientes\/([^/]+)\/procedimentos\/([^/]+)\/desfazer-utilizacao$/);
+    if (matchProcDesfazer && request.method === 'POST') {
+      const [, pacId, procId] = matchProcDesfazer;
+      const b = await request.json().catch(() => null);
+      const proc = await env.DB.prepare(
+        'SELECT * FROM procedimentos_paciente WHERE id = ? AND paciente_id = ? AND clinica_id = ?'
+      ).bind(procId, pacId, cid).first();
+      if (!proc) return responderJson(request, { erro: 'Procedimento não encontrado.' }, 404);
+      if (Number(proc.utilizado) !== 1) {
+        return responderJson(request, { erro: 'Este procedimento não está registrado como utilizado.' }, 409);
+      }
+      const evolucaoId = `util-evol-${procId}`;
+      const evol = await env.DB.prepare('SELECT * FROM evolucoes_clinicas WHERE id = ? AND clinica_id = ?').bind(evolucaoId, cid).first();
+      const atend = await env.DB.prepare('SELECT * FROM atendimentos WHERE id = ? AND clinica_id = ?').bind(`util-${procId}`, cid).first();
+      // Quem registrou: autor da evolução gerada; utilizações antigas (sem evolução) usam o atendimento ou o executor
+      const registrante = evol?.profissional_id || atend?.criado_por_usuario_id || proc.dentista_id || null;
+      if (sessao.perfil !== 'Administração' && (!registrante || registrante !== sessao.usuario_id)) {
+        return responderJson(request, { erro: 'Somente quem registrou a utilização ou a Administração pode desfazê-la.' }, 403);
+      }
+      const motivo = String(b?.motivo || '').trim().slice(0, 300);
+
+      const voltar = env.DB.prepare(
+        `UPDATE procedimentos_paciente
+         SET utilizado = 0, valor_utilizado = 0, data_utilizacao = NULL, dentista_id = NULL, especialidade = NULL,
+             status = 'Pendente', atualizado_em = datetime('now')
+         WHERE id = ? AND clinica_id = ? AND utilizado = 1`
+      ).bind(procId, cid);
+      const comandos = [voltar];
+      if (evol) {
+        const [aa, mm, dd] = dataHojeBrasilia().split('-');
+        const nota = `\n[Utilização desfeita em ${dd}/${mm}/${aa} às ${horaAgoraBrasilia()}${sessao.nome ? ` por ${sessao.nome}` : ''}${motivo ? ` — ${motivo}` : ''}]`;
+        comandos.push(env.DB.prepare(
+          `UPDATE evolucoes_clinicas SET id = ?, descricao = descricao || ?, atualizado_em = datetime('now')
+           WHERE id = ? AND clinica_id = ? AND changes() > 0`
+        ).bind(`${evolucaoId}-desfeita-${Date.now()}`, nota, evolucaoId, cid));
+      }
+      const [upd] = await env.DB.batch(comandos);
+      if (!upd?.meta?.changes) {
+        return responderJson(request, { erro: 'Esta utilização já foi desfeita.' }, 409);
+      }
+      if (atend) {
+        await excluirAtendimentoRegistrado(env, cid, sessao.usuario_id, atend, 'ATENDIMENTO_EXCLUIDO', { motivo: 'Utilização do orçamento desfeita' });
+      }
+      await registrarLog(env, cid, sessao.usuario_id, 'UTILIZACAO_DESFEITA', JSON.stringify({
+        paciente_id: pacId, procedimento: `${proc.dente_fdi ? `Dente ${proc.dente_fdi} — ` : ''}${proc.descricao}`,
+        valor_utilizado: proc.valor_utilizado, data_utilizacao: proc.data_utilizacao, motivo
+      }));
+      return responderJson(request, { status: 'ok', atendimento_excluido: Boolean(atend) });
+    }
+
     // 11. PAGAMENTOS DO PACIENTE (CONTROLE DE ORÇAMENTO E SALDO)
     const matchPagPac = path.match(/^\/pacientes\/([^/]+)\/pagamentos$/);
     if (matchPagPac && request.method === 'GET') {

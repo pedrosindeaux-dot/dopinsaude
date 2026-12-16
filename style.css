@@ -1419,7 +1419,7 @@ tfoot tr.row-total td {
 
 .tooth-plan-row {
   display: grid;
-  grid-template-columns: 42px 1fr 88px 115px auto;
+  grid-template-columns: 62px 1fr 88px 115px auto;
   gap: 6px;
   align-items: center;
   margin-bottom: 6px;
@@ -1441,9 +1441,55 @@ tfoot tr.row-total td {
   font-size: 0.82rem;
 }
 
+/* Linha com permanente / decíduo (ex.: 15 / 55): o número escolhido fica destacado */
+.tooth-plan-row .tooth-badge.tooth-badge-duplo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 2px;
+}
+
+.tooth-badge-duplo button {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  font: inherit;
+  padding: 4px 3px;
+  cursor: pointer;
+  opacity: 0.5;
+}
+
+.tooth-badge-duplo button.ativo {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.tooth-badge-duplo .sep {
+  opacity: 0.6;
+}
+
+.tooth-chip .tooth-num-dec {
+  font-size: 0.66rem;
+  font-weight: 600;
+  opacity: 0.6;
+  margin-top: -3px;
+}
+
+.tooth-chip .tooth-num.inativo {
+  opacity: 0.5;
+}
+
+.tooth-chip .tooth-num-dec.ativo {
+  font-size: 0.78rem;
+  font-weight: 700;
+  opacity: 1;
+}
+
 @media (max-width: 640px) {
   .tooth-plan-row {
-    grid-template-columns: 40px 1fr;
+    grid-template-columns: 60px 1fr;
   }
 }
 
@@ -2223,7 +2269,7 @@ td {
 
   /* Linha de planejamento do dente: 2 linhas no celular */
   .tooth-plan-row {
-    grid-template-columns: 40px minmax(0, 0.75fr) minmax(0, 1.25fr);
+    grid-template-columns: 62px minmax(0, 0.75fr) minmax(0, 1.25fr);
     grid-template-areas:
       'badge desc desc'
       'valor valor status'

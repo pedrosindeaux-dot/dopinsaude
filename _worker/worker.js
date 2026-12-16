@@ -3235,10 +3235,14 @@ export default {
       const [, pacId, procId] = matchProcItem;
       const b = await request.json().catch(() => null);
       const statusVal = ['Pendente', 'Em andamento', 'Realizado'].includes(b?.status) ? b.status : 'Pendente';
+      // dente_fdi opcional: permite trocar entre o permanente e o decíduo da mesma posição (ex.: 15 <-> 55)
+      const denteNovo = /^([1-4][1-8]|[5-8][1-5])$/.test(String(b?.dente_fdi ?? '')) ? String(b.dente_fdi) : null;
       await env.DB.prepare(
-        `UPDATE procedimentos_paciente SET descricao = ?, valor = ?, status = ?, atualizado_em = datetime('now')
+        `UPDATE procedimentos_paciente SET descricao = ?, valor = ?, status = ?,
+           dente_fdi = CASE WHEN ? IS NOT NULL AND dente_fdi IS NOT NULL THEN ? ELSE dente_fdi END,
+           atualizado_em = datetime('now')
          WHERE id = ? AND paciente_id = ? AND clinica_id = ?`
-      ).bind(String(b?.descricao || '').trim(), Number(b?.valor || 0), statusVal, procId, pacId, cid).run();
+      ).bind(String(b?.descricao || '').trim(), Number(b?.valor || 0), statusVal, denteNovo, denteNovo, procId, pacId, cid).run();
       return responderJson(request, { status: 'ok' });
     }
 

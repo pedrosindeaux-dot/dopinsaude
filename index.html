@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261216t" />
+  <link rel="stylesheet" href="style.css?v=20261216v" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -446,9 +446,9 @@
       <section id="tab-pacientes" class="tab-content">
         <!-- Visão 1: Lista e Cadastro de Pacientes -->
         <div id="viewListaPacientes">
-          <div class="card" id="cardCadastroPaciente">
+          <div class="card fechado" id="cardCadastroPaciente">
             <div class="card-header">
-              <h2 id="tituloFormPaciente"><i data-lucide="user-plus"></i> Cadastrar Novo Paciente &amp; Anamnese</h2>
+              <h2 id="tituloFormPaciente"><i data-lucide="user-plus"></i> Novo paciente</h2>
               <span class="hint">Os dados e a anamnese ficam vinculados ao prontuário do paciente na nuvem.</span>
             </div>
             <form id="formPaciente" class="grid-form">
@@ -539,7 +539,7 @@
               </div>
 
               <div class="form-actions">
-                <button type="button" id="btnCancelarEditPaciente" class="btn btn-outline hidden">Cancelar Edição</button>
+                <button type="button" id="btnCancelarEditPaciente" class="btn btn-outline">Cancelar</button>
                 <button type="submit" id="btnSalvarPaciente" class="btn btn-primary">
                   <i data-lucide="save"></i> Salvar Paciente
                 </button>
@@ -549,14 +549,24 @@
 
           <div class="card" id="cardListaPacientes">
             <div class="card-header">
-              <h3><i data-lucide="users"></i> Pacientes Cadastrados</h3>
+              <h2><i data-lucide="users"></i> Pacientes</h2>
               <span id="contadorPacientesFiltro" class="hint"></span>
             </div>
 
+            <!-- Busca sempre visível; filtros extras no botão "Filtros"; cadastro no botão "Novo paciente" -->
+            <div class="lista-pacientes-topo">
+              <input type="search" id="buscaPaciente" class="filtro-busca" placeholder="Buscar por nome, CPF ou telefone..." autocomplete="off" />
+              <button type="button" id="btnFiltrosPac" class="btn btn-outline" aria-expanded="false" aria-controls="filtrosPacientes">
+                <i data-lucide="sliders-horizontal"></i> <span id="btnFiltrosPacTexto">Filtros</span>
+              </button>
+              <button type="button" id="btnNovoPaciente" class="btn btn-primary">
+                <i data-lucide="user-plus"></i> Novo paciente
+              </button>
+            </div>
+
             <!-- Barra de filtros (extensível: cada filtro é um campo independente) -->
-            <div class="filtros-pacientes" id="filtrosPacientes">
+            <div class="filtros-pacientes hidden" id="filtrosPacientes">
               <div class="filtro-linha">
-                <input type="search" id="buscaPaciente" class="filtro-busca" placeholder="Buscar por nome, CPF ou telefone..." />
                 <select id="filtroEspecialidadePac" class="so-clinica" title="Especialidade do último atendimento">
                   <option value="">Todas as especialidades</option>
                 </select>
@@ -633,11 +643,17 @@
 
             <!-- Navegação interna do Prontuário -->
             <div class="prontuario-subnav">
-              <button type="button" class="subtab-btn active" data-subtab="geral">
-                <i data-lucide="clipboard-check"></i> Visão Inicial (Anamnese, Odontograma e Orçamento)
+              <button type="button" class="subtab-btn active" data-subtab="resumo">
+                <i data-lucide="clipboard-check"></i> Resumo
+              </button>
+              <button type="button" class="subtab-btn" data-subtab="odontograma">
+                <i data-lucide="smile"></i> Odontograma
+              </button>
+              <button type="button" class="subtab-btn" data-subtab="orcamento">
+                <i data-lucide="calculator"></i> Orçamento
               </button>
               <button type="button" class="subtab-btn" data-subtab="evolucao">
-                <i data-lucide="file-clock"></i> Evolução Clínica
+                <i data-lucide="file-clock"></i> Evolução
               </button>
               <button type="button" class="subtab-btn" data-subtab="exames">
                 <i data-lucide="paperclip"></i> Exames &amp; Anexos
@@ -650,20 +666,40 @@
               </button>
             </div>
 
-            <!-- SUBABA 1: VISÃO INICIAL (1. Anamnese -> 2. Odontograma -> 3. Orçamento) -->
-            <div id="subtab-geral" class="subtab-panel">
-              <!-- 1. ANAMNESE -->
+            <!-- SUBABA: RESUMO (situação do paciente + anamnese) -->
+            <div id="subtab-resumo" class="subtab-panel">
               <div class="card" style="box-shadow:none; background:var(--white);">
                 <div class="card-header">
-                  <h3><i data-lucide="heart-pulse"></i> 1. Anamnese do Paciente</h3>
+                  <h3><i data-lucide="activity"></i> Situação do paciente</h3>
+                </div>
+                <div class="resumo-situacao">
+                  <button type="button" data-ir-subtab="odontograma">
+                    <small>Procedimentos a fazer</small>
+                    <strong id="resumoAFazer">-</strong>
+                  </button>
+                  <button type="button" data-ir-subtab="orcamento">
+                    <small>Falta pagar</small>
+                    <strong id="resumoFaltaPagar">-</strong>
+                  </button>
+                  <button type="button" data-ir-subtab="evolucao">
+                    <small>Última evolução</small>
+                    <strong id="resumoUltimaEvolucao">-</strong>
+                  </button>
+                </div>
+              </div>
+              <div class="card" style="box-shadow:none; background:var(--white);">
+                <div class="card-header">
+                  <h3><i data-lucide="heart-pulse"></i> Anamnese</h3>
                 </div>
                 <div id="prontAnamneseGrid" class="anamnese-grid"></div>
               </div>
+            </div>
 
-              <!-- 2. ODONTOGRAMA E PLANEJAMENTO (Item 3) -->
+            <!-- SUBABA: ODONTOGRAMA (arcadas + planejamento só dos dentes com procedimento) -->
+            <div id="subtab-odontograma" class="subtab-panel hidden">
               <div class="card" style="box-shadow:none; background:var(--white);">
                 <div class="card-header">
-                  <h3><i data-lucide="smile"></i> 2. Odontograma (Sistema FDI) &amp; Planejamento</h3>
+                  <h3><i data-lucide="smile"></i> Odontograma</h3>
                   <div class="header-inline" style="font-size:0.78rem;">
                     <span class="status-tag pendente">Pendente</span>
                     <span class="status-tag andamento">Em andamento</span>
@@ -675,7 +711,7 @@
                 <div class="arch-wrapper">
                   <div class="arch-title">
                     <span>Arcada Superior (Direita 18–11 | Esquerda 21–28 · decíduos 55–51 | 61–65)</span>
-                    <small>Clique no dente para focar na linha abaixo</small>
+                    <small>Clique no dente para planejar</small>
                   </div>
                   <div id="arcadaSuperior" class="arch-row"></div>
                   <div class="arch-title" style="margin-top:12px;">
@@ -684,8 +720,11 @@
                   <div id="arcadaInferior" class="arch-row"></div>
                 </div>
 
-                <!-- Planejamento por Dente (Número + Descrição + Valor + Status) -->
-                <div id="odontoQuadrantes" class="odonto-quadrantes"></div>
+                <!-- Planejamento por dente: só os dentes com procedimento (clicar no dente abre a linha dele) -->
+                <div class="plano-dentes">
+                  <h4><span>Planejamento por dente</span><small class="hint">Salva sozinho enquanto você digita</small></h4>
+                  <div id="odontoQuadrantes" class="plano-dentes-lista"></div>
+                </div>
 
                 <!-- Procedimentos Adicionais (sem vínculo com dente específico) -->
                 <div style="border-top:2px solid var(--border); padding-top:16px; margin-top:14px;">
@@ -732,10 +771,13 @@
                 </div>
               </div>
 
-              <!-- 3. ORÇAMENTO E CONTROLE FINANCEIRO DO PACIENTE (Item 5) -->
+            </div>
+
+            <!-- SUBABA: ORÇAMENTO E CONTROLE FINANCEIRO DO PACIENTE -->
+            <div id="subtab-orcamento" class="subtab-panel hidden">
               <div class="card" style="box-shadow:none; background:var(--white);">
                 <div class="card-header">
-                  <h3><i data-lucide="calculator"></i> 3. Orçamento &amp; Controle Financeiro do Paciente</h3>
+                  <h3><i data-lucide="calculator"></i> Orçamento &amp; Controle Financeiro</h3>
                   <span class="hint">Os valores do odontograma e procedimentos adicionais alimentam este orçamento automaticamente.</span>
                 </div>
 
@@ -2468,7 +2510,7 @@
   <script src="medicamentos.js?v=20261201c"></script>
   <script src="pdf-documentos.js?v=20261216s"></script>
   <script src="documentos.js?v=20261216s"></script>
-  <script src="prontuario.js?v=20261216u"></script>
+  <script src="prontuario.js?v=20261216v"></script>
   <script src="agenda.js?v=20261215q"></script>
   <script src="financeiro.js?v=20261201c"></script>
   <script src="historico.js?v=20261216u"></script>

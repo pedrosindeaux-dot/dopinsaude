@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261216a" />
+  <link rel="stylesheet" href="style.css?v=20261216s" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -643,7 +643,10 @@
                 <i data-lucide="paperclip"></i> Exames &amp; Anexos
               </button>
               <button type="button" class="subtab-btn" data-subtab="documentos">
-                <i data-lucide="file-text"></i> Receitas, Atestados e Declarações
+                <i data-lucide="file-text"></i> Documentos
+              </button>
+              <button type="button" class="subtab-btn" data-subtab="solicitacoes">
+                <i data-lucide="scan-line"></i> Solicitações
               </button>
             </div>
 
@@ -923,14 +926,12 @@
 
             <!-- SUBABA 4: DOCUMENTOS & RECEITAS (Preparado para Fase 3) -->
             <div id="subtab-documentos" class="subtab-panel hidden">
-              <div id="areaDocumentosClinicos">
-                <div class="card" style="box-shadow:none; background:var(--turquoise-50); border-color:#99f6e4;">
-                  <h3><i data-lucide="file-text"></i> Atestados, Declarações, Receituário Comum e Especial</h3>
-                  <p class="hint" style="margin-top:8px;">
-                    Esta área será ativada na <strong>Fase 3</strong> com o Banco de Medicamentos, Atestados e Declarações, Receituário Comum e Receituário Especial em Duas Vias utilizando automaticamente a logo da clínica.
-                  </p>
-                </div>
-              </div>
+              <div id="areaDocumentosClinicos"></div>
+            </div>
+
+            <!-- SUBABA: SOLICITAÇÕES (Radiografias, Tomografia e Solicitação em Branco) -->
+            <div id="subtab-solicitacoes" class="subtab-panel hidden">
+              <div id="areaSolicitacoes"></div>
             </div>
           </div>
         </div>
@@ -2465,9 +2466,9 @@
   <script src="api.js?v=20261215u"></script>
   <script src="billing.js?v=20261201c"></script>
   <script src="medicamentos.js?v=20261201c"></script>
-  <script src="pdf-documentos.js?v=20261215c"></script>
-  <script src="documentos.js?v=20261215d"></script>
-  <script src="prontuario.js?v=20261216a"></script>
+  <script src="pdf-documentos.js?v=20261216s"></script>
+  <script src="documentos.js?v=20261216s"></script>
+  <script src="prontuario.js?v=20261216s"></script>
   <script src="agenda.js?v=20261215q"></script>
   <script src="financeiro.js?v=20261201c"></script>
   <script src="historico.js?v=20261215b"></script>

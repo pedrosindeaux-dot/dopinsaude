@@ -739,6 +739,9 @@
     if (nome === 'documentos' && window.DocumentosModule && typeof window.DocumentosModule.renderizar === 'function') {
       window.DocumentosModule.renderizar(getPacienteAtual());
     }
+    if (nome === 'solicitacoes' && window.DocumentosModule && typeof window.DocumentosModule.renderizarSolicitacoes === 'function') {
+      window.DocumentosModule.renderizarSolicitacoes(getPacienteAtual());
+    }
   }
 
   // ==================== LISTA DE PACIENTES ====================

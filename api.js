@@ -250,6 +250,13 @@ const DopinAPI = {
     });
   },
 
+  desfazerUtilizacaoProcedimento(pacienteId, procId, payload = {}) {
+    return this.request(`/pacientes/${encodeURIComponent(pacienteId)}/procedimentos/${encodeURIComponent(procId)}/desfazer-utilizacao`, {
+      method: 'POST',
+      body: payload
+    });
+  },
+
   // Pagamentos do Paciente (Orçamento / Saldo)
   listarPagamentosPaciente(pacienteId) { return this.request(`/pacientes/${encodeURIComponent(pacienteId)}/pagamentos`); },
   criarPagamentoPaciente(pacienteId, payload) {

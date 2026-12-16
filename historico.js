@@ -41,6 +41,7 @@
     PACIENTE_PROVISORIO: ['pacientes', 'Paciente provisório criado'],
     CADASTRO_PACIENTE_COMPLETADO: ['pacientes', 'Cadastro de paciente completado'],
     EVOLUCAO_EXCLUIDA: ['pacientes', 'Evolução clínica excluída'],
+    UTILIZACAO_DESFEITA: ['pacientes', 'Utilização do orçamento desfeita'],
     AGENDAMENTO_EXCLUIDO: ['agenda', 'Agendamento excluído'],
     USUARIO_DESATIVADO: ['acessos', 'Usuário desativado'],
     ALTERAR_SENHA: ['acessos', 'Senha alterada'],

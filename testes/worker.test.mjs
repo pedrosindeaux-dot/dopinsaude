@@ -249,3 +249,37 @@ test('registrar utilização lança uma única evolução clínica (autor = quem
     assert.equal((await chamar('PUT', `/pacientes/p1/evolucoes/${evols[0].id}`, { data_atendimento: hojeBrasilia(), descricao: 'Ajustado' }, 'pro1')).status, 200);
   }
 });
+
+test('desfazer utilização: quem registrou ou a Administração; evolução fica com nota e novo registro gera outra', async () => {
+  for (const modalidade of ['clinica', 'consultorio']) {
+    const { chamar, db } = await novoAmbiente();
+    if (modalidade === 'consultorio') db.exec("UPDATE clinicas SET modalidade = 'consultorio' WHERE id = 'c1'");
+    const proc = (await chamar('POST', '/pacientes/p1/procedimentos', { dente_fdi: '16', descricao: 'Coroa', valor: 900 })).json.id;
+    const utilizar = (quem) => chamar('POST', `/pacientes/p1/procedimentos/${proc}/utilizar`, { valor_utilizado: 900, data_utilizacao: hojeBrasilia() }, quem);
+    const desfazer = (quem) => chamar('POST', `/pacientes/p1/procedimentos/${proc}/desfazer-utilizacao`, { motivo: 'clique errado' }, quem);
+    assert.equal((await utilizar('pro1')).status, 200);
+
+    assert.equal((await desfazer('pro2')).status, 403, modalidade); // outro profissional
+    assert.equal((await desfazer('rec1')).status, 403);
+    assert.equal((await desfazer('pro1')).status, 200); // quem registrou
+    assert.equal((await desfazer('pro1')).status, 409); // já desfeita
+
+    const p = db.prepare('SELECT utilizado, status, valor_utilizado, data_utilizacao FROM procedimentos_paciente WHERE id = ?').get(proc);
+    assert.deepEqual({ ...p }, { utilizado: 0, status: 'Pendente', valor_utilizado: 0, data_utilizacao: null });
+    let evols = (await chamar('GET', '/pacientes/p1/evolucoes')).json.evolucoes;
+    assert.equal(evols.length, 1); // não apaga o registro clínico
+    assert.match(evols[0].descricao, /Utilização desfeita em .* por Dra\. Ana — clique errado/);
+    assert.notEqual(evols[0].id, `util-evol-${proc}`);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM atendimentos').get().n, 0);
+    assert.ok(db.prepare("SELECT 1 FROM logs_auditoria WHERE acao = 'UTILIZACAO_DESFEITA'").get());
+
+    // registrar de novo gera nova evolução (e novo atendimento no consultório); Administração também desfaz
+    assert.equal((await utilizar('pro2')).status, 200);
+    evols = (await chamar('GET', '/pacientes/p1/evolucoes')).json.evolucoes;
+    assert.equal(evols.length, 2);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM atendimentos').get().n, modalidade === 'consultorio' ? 1 : 0);
+    assert.equal((await desfazer('pro1')).status, 403); // agora quem registrou foi pro2
+    assert.equal((await desfazer('adm1')).status, 200);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM atendimentos').get().n, 0);
+  }
+});

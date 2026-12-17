@@ -3391,6 +3391,7 @@ body.modo-consultorio:not(.visao-prontuarios) #cardCadastroPaciente.fechado { di
 .fechamento-cabecalho { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
 .fechamento-cabecalho h3 { font-family: 'Plus Jakarta Sans', sans-serif; color: var(--petrol-800); font-size: 1.15rem; }
 .fech-saidas-detalhe { margin-top: 14px; }
+.fech-atendimentos td { vertical-align: top; }
 
 /* Impressão do fechamento: só o relatório, com as saídas detalhadas */
 @media print {
@@ -3402,6 +3403,7 @@ body.modo-consultorio:not(.visao-prontuarios) #cardCadastroPaciente.fechado { di
   body.imprimindo-fechamento .card { box-shadow: none; break-inside: avoid; }
   body.imprimindo-fechamento .kpi-card { box-shadow: none; }
   body.imprimindo-fechamento .fech-saidas-detalhe[hidden] { display: block !important; }
+  body.imprimindo-fechamento .card.fech-atendimentos { break-inside: auto; }
 }
 
 /* =====================================================================

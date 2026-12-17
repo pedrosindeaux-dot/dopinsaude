@@ -2563,7 +2563,7 @@ export default {
       }
       const aprovado = "COALESCE(status_aprovacao, 'aprovado') = 'aprovado'";
 
-      const [resTotais, resModalidades, resVenda, resExec, resDescontos, resPagos, resSaidas] = await env.DB.batch([
+      const [resTotais, resModalidades, resVenda, resExec, resDescontos, resPagos, resSaidas, resAtendimentos] = await env.DB.batch([
         env.DB.prepare(
           `SELECT COUNT(*) AS atendimentos, COALESCE(SUM(valor_pago), 0) AS bruto, COALESCE(SUM(valor_final), 0) AS liquido,
                   COALESCE(SUM(valor_lab), 0) AS lab, COALESCE(SUM(comissao_total), 0) AS comissoes
@@ -2596,6 +2596,13 @@ export default {
           `SELECT id, data, categoria, descricao_final, dentista_id, origem, valor, obs, vinculo_tipo
            FROM saidas WHERE clinica_id = ? AND data BETWEEN ? AND ? AND ${aprovado}
            ORDER BY data ASC, criado_em ASC`
+        ).bind(cid, inicio, fim),
+        // Lista completa dos atendimentos do período (opção "Incluir todos os atendimentos")
+        env.DB.prepare(
+          `SELECT id, data, paciente_nome, procedimento, especialidade_nome, forma_pagamento_nome,
+                  valor_pago, valor_final, dentista_venda_id, dentista_exec_id
+           FROM atendimentos WHERE clinica_id = ? AND data BETWEEN ? AND ? AND ${aprovado}
+           ORDER BY data ASC, criado_em ASC`
         ).bind(cid, inicio, fim)
       ]);
 
@@ -2627,6 +2634,11 @@ export default {
       const porCategoria = {};
       saidasCaixa.forEach((s) => { porCategoria[s.categoria] = arred2((porCategoria[s.categoria] || 0) + Number(s.valor || 0)); });
 
+      const nomeDent = (id) => (!id || id === 'AUSENTE' ? null : nomes[id] || 'Removido');
+      const atendimentosItens = (resAtendimentos.results || []).map((a) => ({
+        ...a, dentista_venda_nome: nomeDent(a.dentista_venda_id), dentista_exec_nome: nomeDent(a.dentista_exec_id)
+      }));
+
       const totais = resTotais.results?.[0] || {};
       const totalSaidas = arred2(saidasCaixa.reduce((t, s) => t + Number(s.valor || 0), 0));
       return responderJson(request, {
@@ -2649,6 +2661,7 @@ export default {
           por_categoria: Object.entries(porCategoria).map(([categoria, total]) => ({ categoria, total })).sort((a, b) => b.total - a.total),
           itens: saidas
         },
+        atendimentos: atendimentosItens,
         resultado: arred2((totais.liquido || 0) - totalSaidas)
       });
     }

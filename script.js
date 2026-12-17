@@ -1669,6 +1669,16 @@ window.excluirSaida = async function (saidaId) {
 };
 
 // ==================== APROVAÇÕES RETROATIVAS ====================
+// "2026-12-17 02:11:46" (horário UTC gravado pelo servidor) -> "16/12 às 23:11" no horário de quem está usando
+function fmtDataHoraLocal(txt) {
+  const m = String(txt || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  if (!m) return String(txt || '');
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${p2(d.getDate())}/${p2(d.getMonth() + 1)} às ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+const fmtDataBR = (iso) => String(iso || '').split('-').reverse().join('/');
+
 function renderizarAprovacoes() {
   const atendPend = window.db.aprovacoes?.atendimentos || [];
   const saidasPend = window.db.aprovacoes?.saidas || [];
@@ -1688,7 +1698,7 @@ function renderizarAprovacoes() {
             <td><strong>${window.escapeHTML(a.paciente_nome || '-')}</strong><br><small class="hint">${window.escapeHTML(String(ex.atendimento_data || '').split('-').reverse().join('/'))}</small></td>
             <td>${window.escapeHTML(a.procedimento || '-')}<br><small class="hint">${window.escapeHTML(a.forma_pagamento_nome || '')}</small></td>
             <td><strong>${window.fmtBRL(a.valor_pago)}</strong></td>
-            <td>${window.escapeHTML(ex.solicitado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(ex.criado_em || '')}</small></td>
+            <td>${window.escapeHTML(ex.solicitado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(fmtDataHoraLocal(ex.criado_em))}</small></td>
             <td>${window.escapeHTML(ex.motivo || '-')}</td>
             <td class="item-actions">
               <button type="button" class="btn-success-sm" onclick="decidirAprovacao('exclusao','${window.escapeHTML(ex.id)}','aprovado')">Aprovar</button>
@@ -1721,7 +1731,7 @@ function renderizarAprovacoes() {
           <tr>
             <td><strong>${window.escapeHTML(antes.paciente_nome || '-')}</strong><br><small class="hint">${window.escapeHTML(String(ed.atendimento_data || '').split('-').reverse().join('/'))}</small></td>
             <td class="col-mudancas">${mudancas}</td>
-            <td>${window.escapeHTML(ed.solicitado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(ed.criado_em || '')}</small></td>
+            <td>${window.escapeHTML(ed.solicitado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(fmtDataHoraLocal(ed.criado_em))}</small></td>
             <td>${window.escapeHTML(ed.motivo || '-')}</td>
             <td class="item-actions">
               <button type="button" class="btn-success-sm" onclick="decidirAprovacao('edicao','${window.escapeHTML(ed.id)}','aprovado')">Aprovar</button>
@@ -1745,11 +1755,11 @@ function renderizarAprovacoes() {
           .map(
             (a) => `
           <tr>
-            <td><strong>${window.escapeHTML(a.data)}</strong></td>
+            <td><strong>${window.escapeHTML(fmtDataBR(a.data))}</strong></td>
             <td>${window.escapeHTML(a.paciente_nome)}</td>
             <td>${window.escapeHTML(a.procedimento)}</td>
             <td><strong>${window.fmtBRL(a.valor_pago)}</strong></td>
-            <td>${window.escapeHTML(a.criado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(a.criado_em || '')}</small></td>
+            <td>${window.escapeHTML(a.criado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(fmtDataHoraLocal(a.criado_em))}</small></td>
             <td>${window.escapeHTML(a.justificativa_retroativa || '-')}</td>
             <td class="item-actions">
               <button type="button" class="btn-success-sm" onclick="decidirAprovacao('atendimento','${window.escapeHTML(a.id)}','aprovado')">Aprovar</button>
@@ -1768,11 +1778,11 @@ function renderizarAprovacoes() {
           .map(
             (s) => `
           <tr>
-            <td><strong>${window.escapeHTML(s.data)}</strong></td>
+            <td><strong>${window.escapeHTML(fmtDataBR(s.data))}</strong></td>
             <td>${window.escapeHTML(s.descricao_final)}</td>
             <td>${window.escapeHTML(s.origem)}</td>
             <td class="text-danger"><strong>${window.fmtBRL(s.valor)}</strong></td>
-            <td>${window.escapeHTML(s.criado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(s.criado_em || '')}</small></td>
+            <td>${window.escapeHTML(s.criado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(fmtDataHoraLocal(s.criado_em))}</small></td>
             <td>${window.escapeHTML(s.justificativa_retroativa || '-')}</td>
             <td class="item-actions">
               <button type="button" class="btn-success-sm" onclick="decidirAprovacao('saida','${window.escapeHTML(s.id)}','aprovado')">Aprovar</button>
@@ -1793,7 +1803,7 @@ function renderizarAprovacoes() {
           <tr>
             <td><strong>${window.escapeHTML(p.nome)}</strong></td>
             <td>${window.escapeHTML(p.cpf || '-')}</td>
-            <td>${window.escapeHTML(p.solicitado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(p.exclusao_solicitada_em || '')}</small></td>
+            <td>${window.escapeHTML(p.solicitado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(fmtDataHoraLocal(p.exclusao_solicitada_em))}</small></td>
             <td>${window.escapeHTML(p.motivo_exclusao || '-')}</td>
             <td class="item-actions">
               <button type="button" class="btn-danger-sm" onclick="decidirAprovacao('paciente','${window.escapeHTML(p.id)}','aprovado')">Aprovar Exclusão</button>
@@ -1804,6 +1814,17 @@ function renderizarAprovacoes() {
           .join('')
       : '<tr><td colspan="5">Nenhuma solicitação de exclusão de paciente pendente.</td></tr>';
   }
+
+  // Só aparece o que tem pedido esperando; sem nada, "Tudo em dia"
+  [['aprovGrupoAtend', atendPend], ['aprovGrupoEdicao', edicoesPend], ['aprovGrupoExclusao', exclusoesPend],
+    ['aprovGrupoSaida', saidasPend], ['aprovGrupoPac', pacPend]].forEach(([id, lista]) => {
+    const grupo = document.getElementById(id);
+    if (!grupo) return;
+    grupo.classList.toggle('hidden', lista.length === 0);
+    const qtd = grupo.querySelector('.aprov-qtd');
+    if (qtd) qtd.textContent = lista.length ? `(${lista.length})` : '';
+  });
+  document.getElementById('aprovTudoEmDia')?.classList.toggle('hidden', total > 0);
 }
 
 window.decidirAprovacao = async function (tipo, id, decisao) {

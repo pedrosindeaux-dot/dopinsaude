@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261217d" />
+  <link rel="stylesheet" href="style.css?v=20261217e" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -1329,98 +1329,110 @@
       <section id="tab-aprovacoes" class="tab-content">
         <div class="card">
           <div class="card-header">
-            <h2><i data-lucide="shield-check"></i> Lançamentos Retroativos Aguardando Aprovação</h2>
+            <h2><i data-lucide="shield-check"></i> Aprovações</h2>
             <button type="button" id="btnAtualizarAprovacoes" class="btn btn-outline btn-sm">
               <i data-lucide="refresh-cw"></i> Atualizar Lista
             </button>
           </div>
-          <p class="hint" style="margin-bottom:14px;">
-            Lançamentos feitos com data anterior à data do servidor não entram nos cálculos financeiros até serem aprovados pela Administração.
-          </p>
-
-          <h3 class="demo-section-title">Atendimentos Retroativos Pendentes</h3>
-          <div class="table-responsive" style="margin-bottom:20px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Data Ref.</th>
-                  <th>Paciente</th>
-                  <th>Procedimento</th>
-                  <th>Valor Pago</th>
-                  <th>Responsável / Registro</th>
-                  <th>Justificativa</th>
-                  <th>Ação</th>
-                </tr>
-              </thead>
-              <tbody id="listaAprovAtendBody"></tbody>
-            </table>
+          <div id="aprovTudoEmDia" class="aprov-tudo-em-dia hidden">
+            <span class="aprov-ok" aria-hidden="true"><i data-lucide="check"></i></span>
+            <strong>Tudo em dia</strong>
+            Nenhum pedido esperando aprovação.
           </div>
 
-          <h3 class="demo-section-title">Edições de Lançamentos Solicitadas pela Recepção</h3>
-          <div class="table-responsive" style="margin-bottom:20px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Lançamento</th>
-                  <th>Alterações (antes → depois)</th>
-                  <th>Solicitado por</th>
-                  <th>Motivo</th>
-                  <th>Ação</th>
-                </tr>
-              </thead>
-              <tbody id="listaAprovEdicaoBody"></tbody>
-            </table>
+          <div class="aprov-grupo" id="aprovGrupoAtend">
+            <h3 class="demo-section-title">Atendimentos Retroativos Pendentes <span class="aprov-qtd"></span></h3>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data Ref.</th>
+                    <th>Paciente</th>
+                    <th>Procedimento</th>
+                    <th>Valor Pago</th>
+                    <th>Responsável / Registro</th>
+                    <th>Justificativa</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="listaAprovAtendBody"></tbody>
+              </table>
+            </div>
           </div>
 
-          <h3 class="demo-section-title">Exclusões de Lançamentos Solicitadas pela Recepção</h3>
-          <div class="table-responsive" style="margin-bottom:20px;">
-            <table>
-              <thead>
-                <tr>
-                  <th>Lançamento</th>
-                  <th>Procedimento</th>
-                  <th>Valor pago</th>
-                  <th>Solicitado por</th>
-                  <th>Motivo</th>
-                  <th>Ação</th>
-                </tr>
-              </thead>
-              <tbody id="listaAprovExclusaoBody"></tbody>
-            </table>
+          <div class="aprov-grupo" id="aprovGrupoEdicao">
+            <h3 class="demo-section-title">Edições de Lançamentos Solicitadas pela Recepção <span class="aprov-qtd"></span></h3>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Lançamento</th>
+                    <th>Alterações (antes → depois)</th>
+                    <th>Solicitado por</th>
+                    <th>Motivo</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="listaAprovEdicaoBody"></tbody>
+              </table>
+            </div>
           </div>
 
-          <h3 class="demo-section-title">Saídas Retroativas Pendentes</h3>
-          <div class="table-responsive">
-            <table>
-              <thead>
-                <tr>
-                  <th>Data Ref.</th>
-                  <th>Descrição</th>
-                  <th>Origem</th>
-                  <th>Valor</th>
-                  <th>Responsável / Registro</th>
-                  <th>Justificativa</th>
-                  <th>Ação</th>
-                </tr>
-              </thead>
-              <tbody id="listaAprovSaidaBody"></tbody>
-            </table>
+          <div class="aprov-grupo" id="aprovGrupoExclusao">
+            <h3 class="demo-section-title">Exclusões de Lançamentos Solicitadas pela Recepção <span class="aprov-qtd"></span></h3>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Lançamento</th>
+                    <th>Procedimento</th>
+                    <th>Valor pago</th>
+                    <th>Solicitado por</th>
+                    <th>Motivo</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="listaAprovExclusaoBody"></tbody>
+              </table>
+            </div>
           </div>
 
-          <h3 class="demo-section-title">Exclusões de Pacientes Pendentes</h3>
-          <div class="table-responsive">
-            <table>
-              <thead>
-                <tr>
-                  <th>Paciente</th>
-                  <th>CPF</th>
-                  <th>Solicitado por / Data</th>
-                  <th>Motivo da Exclusão</th>
-                  <th>Ação</th>
-                </tr>
-              </thead>
-              <tbody id="listaAprovPacBody"></tbody>
-            </table>
+          <div class="aprov-grupo" id="aprovGrupoSaida">
+            <h3 class="demo-section-title">Saídas Retroativas Pendentes <span class="aprov-qtd"></span></h3>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data Ref.</th>
+                    <th>Descrição</th>
+                    <th>Origem</th>
+                    <th>Valor</th>
+                    <th>Responsável / Registro</th>
+                    <th>Justificativa</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="listaAprovSaidaBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="aprov-grupo" id="aprovGrupoPac">
+            <h3 class="demo-section-title">Exclusões de Pacientes Pendentes <span class="aprov-qtd"></span></h3>
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Paciente</th>
+                    <th>CPF</th>
+                    <th>Solicitado por / Data</th>
+                    <th>Motivo da Exclusão</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="listaAprovPacBody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
@@ -2482,7 +2494,7 @@
   <script src="master-excluir.js?v=20261201c"></script>
   <script src="master-importar.js?v=20261203a"></script>
   <script src="consultorio.js?v=20261204a"></script>
-  <script src="script.js?v=20261217d"></script>
+  <script src="script.js?v=20261217e"></script>
   <script src="responsive.js?v=20261201c"></script>
 </body>
 </html>

@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261217g" />
+  <link rel="stylesheet" href="style.css?v=20261217h" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -182,19 +182,22 @@
       <button class="tab-btn hidden" data-tab="medicamentos" id="navTabMedicamentos">
         <i data-lucide="pill"></i> Banco de Medicamentos
       </button>
-      <button class="tab-btn" data-tab="saidas" id="navTabSaidas">
+      <button class="tab-btn agrupada" data-tab="saidas" id="navTabSaidas">
         <i data-lucide="arrow-up-circle"></i> Saídas
       </button>
-      <button class="tab-btn" data-tab="caixa" id="navTabCaixa">
+      <button class="tab-btn agrupada" data-tab="caixa" id="navTabCaixa">
         <i data-lucide="wallet"></i> Diário de Caixa
       </button>
-      <button class="tab-btn" data-tab="pagamentos" id="navTabPagamentos">
+      <button class="tab-btn agrupada" data-tab="pagamentos" id="navTabPagamentos">
         <i data-lucide="users"></i> Pagamento Dentista
+      </button>
+      <button class="tab-btn so-clinica hidden" type="button" id="navTabFinanceiro">
+        <i data-lucide="wallet"></i> Financeiro
       </button>
       <button class="tab-btn hidden" data-tab="aprovacoes" id="navTabAprovacoes">
         <i data-lucide="shield-check"></i> Aprovações <span id="badgeAprovacoes" class="nav-badge-count hidden">0</span>
       </button>
-      <button class="tab-btn" data-tab="geral" data-protected="true" id="navTabGeral">
+      <button class="tab-btn agrupada" data-tab="geral" data-protected="true" id="navTabGeral">
         <i data-lucide="lock"></i> Geral (Anual)
       </button>
       <button class="tab-btn" data-tab="config" data-protected="true" id="navTabConfig">
@@ -2513,7 +2516,7 @@
   <script src="master-excluir.js?v=20261201c"></script>
   <script src="master-importar.js?v=20261203a"></script>
   <script src="consultorio.js?v=20261204a"></script>
-  <script src="script.js?v=20261217g"></script>
+  <script src="script.js?v=20261217h"></script>
   <script src="responsive.js?v=20261201c"></script>
 </body>
 </html>

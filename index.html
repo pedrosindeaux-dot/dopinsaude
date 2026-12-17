@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261217k" />
+  <link rel="stylesheet" href="style.css?v=20261217l" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -1472,8 +1472,8 @@
           <div class="header-inline">
             <label for="filtroAno"><strong>Ano:</strong></label>
             <select id="filtroAno"></select>
-            <button id="btnBloquearGeral" class="btn btn-sm btn-outline">
-              <i data-lucide="lock"></i> Bloquear Aba
+            <button id="btnBloquearGeral" class="btn btn-sm btn-outline" title="Fecha esta tela. Para abrir de novo será pedida a senha.">
+              <i data-lucide="lock"></i> Bloquear com senha
             </button>
           </div>
         </div>
@@ -1520,7 +1520,7 @@
         <div class="card no-print">
           <div class="card-header">
             <h3>Fluxo de Caixa Mensal</h3>
-            <span class="hint">Clique em "Demonstrativo" na linha do mês para visualizar o relatório mensal.</span>
+            <span class="hint">Só aparecem os meses com movimento. Clique em "Demonstrativo" para ver o relatório do mês.</span>
           </div>
           <div class="table-responsive">
             <table id="tabelaGeralMeses">
@@ -1584,7 +1584,7 @@
           </div>
         </div>
 
-        <div class="card demo-mensal-card" id="cardDemonstrativoMensal">
+        <div class="card demo-mensal-card fechado" id="cardDemonstrativoMensal">
           <div class="card-header no-print">
             <div>
               <h3><i data-lucide="file-spreadsheet"></i> Demonstrativo Mensal de Fechamento</h3>
@@ -1596,6 +1596,9 @@
               <button type="button" id="btnImprimirDemo" class="btn btn-primary btn-sm">
                 <i data-lucide="printer"></i> Imprimir / Salvar PDF
               </button>
+              <button type="button" id="btnFecharDemo" class="btn btn-outline btn-sm">
+                <i data-lucide="x"></i> Fechar
+              </button>
             </div>
           </div>
           <div id="demonstrativoMensalConteudo" class="demo-sheet"></div>
@@ -1606,8 +1609,8 @@
       <section id="tab-config" class="tab-content no-print">
         <div class="card-header-bar">
           <h2 data-txt-consultorio="Configurações do Consultório">Configurações da Clínica &amp; Sistema</h2>
-          <button id="btnBloquearConfig" class="btn btn-sm btn-outline">
-            <i data-lucide="lock"></i> Bloquear Aba
+          <button id="btnBloquearConfig" class="btn btn-sm btn-outline" title="Fecha esta tela. Para abrir de novo será pedida a senha.">
+            <i data-lucide="lock"></i> Bloquear com senha
           </button>
         </div>
 
@@ -2529,7 +2532,7 @@
   <script src="master-excluir.js?v=20261201c"></script>
   <script src="master-importar.js?v=20261203a"></script>
   <script src="consultorio.js?v=20261204a"></script>
-  <script src="script.js?v=20261217k"></script>
+  <script src="script.js?v=20261217l"></script>
   <script src="responsive.js?v=20261201c"></script>
   <script src="celular.js?v=20261217i"></script>
 </body>

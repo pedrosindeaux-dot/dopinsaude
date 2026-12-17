@@ -580,7 +580,7 @@
       <h4>Aguardando envio (${pend.length})</h4>
       ${pend.length ? `<ul class="dopin-offline-lista">${pend.map((i) => `
           <li><div><strong>${esc(i.descricao)}</strong><small>Feito em ${hora(i.criadoEm)}</small></div></li>`).join('')}</ul>`
-        : '<p class="hint">Nada pendente. Tudo o que foi feito já está na nuvem.</p>'}`;
+        : '<p class="hint">Nada pendente. Tudo o que foi feito já foi salvo.</p>'}`;
     const btnEnviar = box.querySelector('[data-acao="enviar"]');
     if (btnEnviar) btnEnviar.disabled = !pend.length || !online;
   }

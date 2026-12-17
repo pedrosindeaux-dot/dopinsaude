@@ -92,7 +92,7 @@ function atualizarStatusNuvem(estado, texto) {
   if (badge) badge.className = `status-badge ${classe}`;
   if (txt) txt.textContent = texto;
   if (loginBadge) loginBadge.className = `status-pill-light ${classe}`;
-  if (loginTxt) loginTxt.textContent = estado === 'offline' ? 'Sem conexão com a internet' : 'Nuvem Cloudflare Ativa';
+  if (loginTxt) loginTxt.textContent = estado === 'offline' ? 'Sem conexão com a internet' : 'Sistema online';
 }
 
 // ==================== LOGO DA CLÍNICA (R2) ====================
@@ -289,7 +289,7 @@ async function carregarDadosDaNuvem() {
       // Sem internet: a tela mostra a cópia guardada neste computador
       atualizarStatusNuvem('offline', `Offline · ${window.DopinOffline.textoDadosDe()}`);
     } else {
-      atualizarStatusNuvem('online', 'Nuvem OK');
+      atualizarStatusNuvem('online', 'Conectado');
       if (window.DopinOffline?.pendentes().length) window.DopinOffline.enviarPendentes();
       window.DopinOffline?.prepararUsoOffline();
     }
@@ -300,7 +300,7 @@ async function carregarDadosDaNuvem() {
       alert('Sem conexão com a internet. Os dados desta clínica ainda não foram guardados neste computador; conecte-se à internet uma vez para que o DôPin funcione sem ela depois.');
       return;
     }
-    atualizarStatusNuvem('erro', 'Erro Nuvem');
+    atualizarStatusNuvem('erro', 'Erro de conexão');
     if (err.status === 402) {
       // Assinatura bloqueada: o billing.js já abriu a tela de regularização
       atualizarStatusNuvem('erro', 'Assinatura');
@@ -309,7 +309,7 @@ async function carregarDadosDaNuvem() {
     if (String(err.message).includes('Sessão expirada') || String(err.message).includes('autorizada')) {
       encerrarSessao();
     } else {
-      alert(`Não foi possível carregar os dados da nuvem: ${err.message}`);
+      alert(`Não foi possível carregar os dados: ${err.message}`);
     }
   }
 }
@@ -862,7 +862,7 @@ function configurarConexao() {
       atualizarStatusNuvem('offline', txt);
       return;
     }
-    atualizarStatusNuvem('online', 'Nuvem OK');
+    atualizarStatusNuvem('online', 'Conectado');
   };
   window.addEventListener('online', () => {
     atualizarRede();
@@ -1200,7 +1200,7 @@ function configurarFormularios() {
         renderizarTudo();
       }
     } catch (err) {
-      alert(`Erro ao salvar atendimento na nuvem: ${err.message}`);
+      alert(`Erro ao salvar atendimento: ${err.message}`);
     }
   });
 
@@ -1255,7 +1255,7 @@ function configurarFormularios() {
         renderizarTudo();
       }
     } catch (err) {
-      alert(`Erro ao salvar saída na nuvem: ${err.message}`);
+      alert(`Erro ao salvar saída: ${err.message}`);
     }
   });
 
@@ -1275,7 +1275,7 @@ function configurarFormularios() {
       await DopinAPI.uploadLogo(fd);
       await carregarLogoClinica();
       e.target.reset();
-      alert('Logomarca atualizada na nuvem com sucesso!');
+      alert('Logomarca atualizada com sucesso!');
     } catch (err) {
       alert(`Erro ao enviar logo: ${err.message}`);
     } finally {
@@ -1305,7 +1305,7 @@ function configurarFormularios() {
       await DopinAPI.salvarClinica(dadosClinica);
       window.db.config.clinica = { ...window.db.config.clinica, ...dadosClinica };
       atualizarCabecalhoClinica();
-      alert(isConsultorio() ? 'Perfil profissional salvo com sucesso!' : 'Dados da clínica salvos na nuvem com sucesso!');
+      alert(isConsultorio() ? 'Perfil profissional salvo com sucesso!' : 'Dados da clínica salvos com sucesso!');
     } catch (err) {
       alert(`Erro ao salvar: ${err.message}`);
     }
@@ -1667,7 +1667,7 @@ window.excluirAtendimento = async function (atendimentoId) {
     }
     return;
   }
-  if (!confirm('Deseja excluir este atendimento da nuvem?')) return;
+  if (!confirm('Deseja excluir este atendimento?')) return;
   try {
     await DopinAPI.excluirAtendimento(atendimentoId);
     if (document.getElementById('mEditId')?.value === atendimentoId) sairModoEdicaoMapa();
@@ -1706,7 +1706,7 @@ function renderizarSaidas() {
 }
 
 window.excluirSaida = async function (saidaId) {
-  if (!confirm('Deseja excluir esta saída da nuvem?')) return;
+  if (!confirm('Deseja excluir esta saída?')) return;
   try {
     await DopinAPI.excluirSaida(saidaId);
     window.db.saidas = window.db.saidas.filter((item) => item.id !== saidaId);

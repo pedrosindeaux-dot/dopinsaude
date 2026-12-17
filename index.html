@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261217j" />
+  <link rel="stylesheet" href="style.css?v=20261217k" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -1193,9 +1193,9 @@
             <div class="form-group">
               <label>Origem do Dinheiro *</label>
               <select id="sOrigem">
-                <option value="Gaveta">Gaveta (Dinheiro em Espécie)</option>
-                <option value="Conta/Pix">Conta Bancária / Pix</option>
-                <option value="Desconto Produção" class="so-clinica-opcao">Apenas Desconto em Folha Dentista</option>
+                <option value="Gaveta">Gaveta (dinheiro em espécie)</option>
+                <option value="Conta/Pix">Conta bancária / Pix</option>
+                <option value="Desconto Produção" class="so-clinica-opcao">Desconto na produção do dentista</option>
               </select>
             </div>
 
@@ -1255,6 +1255,11 @@
 
         <!-- ===== VISÃO DO DIA ===== -->
         <div id="caixaVisaoDia">
+          <div class="kpi-card kpi-resultado-dia" id="cardResultadoDia">
+            <span>Resultado do dia</span>
+            <strong id="cxResultado">R$ 0,00</strong>
+            <small>Faturamento líquido menos as saídas do dia</small>
+          </div>
           <div class="kpi-grid">
             <div class="kpi-card">
               <span>Faturamento Bruto</span>
@@ -2516,7 +2521,7 @@
   <script src="documentos.js?v=20261216s"></script>
   <script src="prontuario.js?v=20261217c"></script>
   <script src="agenda.js?v=20261217i"></script>
-  <script src="financeiro.js?v=20261217j"></script>
+  <script src="financeiro.js?v=20261217k"></script>
   <script src="historico.js?v=20261216u"></script>
   <script src="exportar.js?v=20261215a"></script>
   <script src="master-conta.js?v=20261217c"></script>
@@ -2524,7 +2529,7 @@
   <script src="master-excluir.js?v=20261201c"></script>
   <script src="master-importar.js?v=20261203a"></script>
   <script src="consultorio.js?v=20261204a"></script>
-  <script src="script.js?v=20261217i"></script>
+  <script src="script.js?v=20261217k"></script>
   <script src="responsive.js?v=20261201c"></script>
   <script src="celular.js?v=20261217i"></script>
 </body>

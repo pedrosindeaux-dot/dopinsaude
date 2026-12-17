@@ -4121,3 +4121,11 @@ table.tabela-cards#tabelaDocumentos td > .item-actions {
 .linha-sem-dente:last-child { border-bottom: 0; }
 .linha-sem-dente__desc { flex: 1 1 220px; color: var(--petrol-800); }
 .linha-sem-dente .item-actions { display: inline-flex; gap: 6px; }
+
+/* ==================== APROVAÇÕES: só o que está pendente ==================== */
+.aprov-grupo { margin-bottom: 20px; }
+.aprov-grupo:last-of-type { margin-bottom: 0; }
+.aprov-qtd { color: var(--text-muted); font-weight: 500; }
+.aprov-tudo-em-dia { text-align: center; padding: 40px 16px; color: var(--text-muted); }
+.aprov-tudo-em-dia strong { display: block; font-size: 1.1rem; color: var(--petrol-800); margin-bottom: 4px; }
+.aprov-ok { width: 56px; height: 56px; border-radius: 50%; background: var(--turquoise-100); color: var(--turquoise-600); display: grid; place-items: center; margin: 0 auto 12px; }

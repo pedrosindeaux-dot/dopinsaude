@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261217a" />
+  <link rel="stylesheet" href="style.css?v=20261217d" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -68,33 +68,13 @@
 
         <div class="login-form-side">
           <div class="login-form-box">
-            <h3 id="tituloModalidade">Qual a sua modalidade de atendimento?</h3>
-            <p class="login-desc" id="loginDescModalidade">Escolha como você atende e informe suas credenciais.</p>
-
-            <div class="modalidade-tabs" role="tablist" aria-labelledby="tituloModalidade">
-              <button type="button" class="modalidade-btn active" role="tab" aria-selected="true" data-modalidade="clinica">
-                <i data-lucide="building-2"></i>
-                <span class="modalidade-btn__txt"><strong>Clínica</strong><small>Equipe com recepção e profissionais</small></span>
-              </button>
-              <button type="button" class="modalidade-btn" role="tab" aria-selected="false" data-modalidade="consultorio">
-                <i data-lucide="stethoscope"></i>
-                <span class="modalidade-btn__txt"><strong>Consultório</strong><small>Profissional com acesso único</small></span>
-              </button>
-            </div>
-
-            <div class="perfil-tabs" id="perfilTabsClinica" role="tablist" aria-label="Perfil de acesso da clínica">
-              <button type="button" class="perfil-btn active" data-perfil="Profissional">Profissional</button>
-              <button type="button" class="perfil-btn" data-perfil="Recepção">Recepção</button>
-              <button type="button" class="perfil-btn" data-perfil="Administração">Administração</button>
-            </div>
+            <h3 id="tituloLogin">Bem-vindo de volta</h3>
+            <p class="login-desc">Entre com seu usuário e senha. O sistema reconhece sozinho se é clínica ou consultório e qual é o seu perfil.</p>
 
             <form id="formLogin">
-              <input type="hidden" id="loginPerfil" value="Profissional" />
-              <input type="hidden" id="loginModalidade" value="clinica" />
-
               <div class="login-field">
                 <label for="loginUsuario">Usuário</label>
-                <input type="text" id="loginUsuario" placeholder="ex: dra.ana" required />
+                <input type="text" id="loginUsuario" placeholder="Seu usuário" autocomplete="username" required />
               </div>
 
               <div class="login-field">
@@ -102,7 +82,7 @@
                   <label for="loginSenha">Senha</label>
                 </div>
                 <div class="password-wrap">
-                  <input type="password" id="loginSenha" placeholder="••••••••" required />
+                  <input type="password" id="loginSenha" placeholder="••••••••" autocomplete="current-password" required />
                   <button type="button" id="btnToggleLoginSenha" class="btn-eye" title="Mostrar/Ocultar senha">
                     <i data-lucide="eye"></i>
                   </button>
@@ -2502,7 +2482,7 @@
   <script src="master-excluir.js?v=20261201c"></script>
   <script src="master-importar.js?v=20261203a"></script>
   <script src="consultorio.js?v=20261204a"></script>
-  <script src="script.js?v=20261217c"></script>
+  <script src="script.js?v=20261217d"></script>
   <script src="responsive.js?v=20261201c"></script>
 </body>
 </html>

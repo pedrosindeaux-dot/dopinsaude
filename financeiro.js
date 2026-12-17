@@ -135,6 +135,15 @@
     const itensCaixa = (saidas.itens || []).filter((s) => s.origem !== 'Desconto Produção');
     const itensDesconto = (saidas.itens || []).filter((s) => s.origem === 'Desconto Produção');
     const nomeClinica = window.db.config?.clinica?.nome || '';
+    const incluirAtend = document.getElementById('fechIncluirAtendimentos')?.checked;
+    const listaAtend = Array.isArray(f.atendimentos) ? f.atendimentos : null;
+    const totAtend = (listaAtend || []).reduce((t, a) => ({ pago: t.pago + (Number(a.valor_pago) || 0), liquido: t.liquido + (Number(a.valor_final) || 0) }), { pago: 0, liquido: 0 });
+    const dentistasAtend = (a) => {
+      const v = a.dentista_venda_nome;
+      const e = a.dentista_exec_nome;
+      if (v && e && v !== e) return `Venda: ${esc(v)}<br>Execução: ${esc(e)}`;
+      return esc(v || e || '-');
+    };
 
     const totMod = modalidades.reduce((t, m) => ({ qtd: t.qtd + m.qtd, bruto: t.bruto + m.bruto, liquido: t.liquido + m.liquido }), { qtd: 0, bruto: 0, liquido: 0 });
     const totDent = dentistas.reduce((t, d) => ({
@@ -255,7 +264,33 @@
               </table>
             </div>` : ''}
         </div>
-      </div>`;
+      </div>
+
+      ${incluirAtend ? `
+      <div class="card fech-atendimentos">
+        <div class="card-header">
+          <h3><i data-lucide="stethoscope"></i> Atendimentos do período${listaAtend ? ` (${listaAtend.length})` : ''}</h3>
+        </div>
+        ${listaAtend ? `
+        <div class="table-responsive">
+          <table>
+            <thead><tr><th>Data</th><th>Paciente</th><th>Procedimento</th><th>Profissional</th><th>Pagamento</th><th>Valor pago</th><th>Líquido</th></tr></thead>
+            <tbody>
+              ${listaAtend.map((a) => `
+                <tr>
+                  <td>${dataBR(a.data)}</td>
+                  <td><strong>${esc(a.paciente_nome || '-')}</strong></td>
+                  <td>${esc(a.procedimento || '-')}${a.especialidade_nome ? ` <small class="hint">(${esc(a.especialidade_nome)})</small>` : ''}</td>
+                  <td>${dentistasAtend(a)}</td>
+                  <td>${esc(a.forma_pagamento_nome || '-')}</td>
+                  <td>${brl(a.valor_pago)}</td>
+                  <td><strong>${brl(a.valor_final)}</strong></td>
+                </tr>`).join('') || '<tr><td colspan="7">Nenhum atendimento no período.</td></tr>'}
+            </tbody>
+            ${listaAtend.length ? `<tfoot><tr class="row-total"><td data-rotulo="">Total</td><td data-rotulo="">${listaAtend.length} atendimento(s)</td><td data-rotulo=""></td><td data-rotulo=""></td><td data-rotulo=""></td><td>${brl(totAtend.pago)}</td><td>${brl(totAtend.liquido)}</td></tr></tfoot>` : ''}
+          </table>
+        </div>` : '<p class="hint">Gere o fechamento novamente para ver a lista de atendimentos.</p>'}
+      </div>` : ''}`;
 
     document.getElementById('btnDetalhesSaidas')?.addEventListener('click', (e) => {
       const painel = document.getElementById('fechSaidasDetalhe');
@@ -280,6 +315,18 @@
     };
     window.addEventListener('afterprint', restaurar);
     window.print();
+  }
+
+  const CHAVE_INCLUIR_ATEND = 'dopin_fech_incluir_atendimentos';
+  function prepararOpcaoAtendimentos() {
+    const caixa = document.getElementById('fechIncluirAtendimentos');
+    if (!caixa || caixa.dataset.pronto) return;
+    caixa.dataset.pronto = '1';
+    try { caixa.checked = localStorage.getItem(CHAVE_INCLUIR_ATEND) === '1'; } catch (_) { /* sem localStorage */ }
+    caixa.addEventListener('change', () => {
+      try { localStorage.setItem(CHAVE_INCLUIR_ATEND, caixa.checked ? '1' : '0'); } catch (_) { /* sem localStorage */ }
+      if (ultimoFechamento) renderizarFechamento(ultimoFechamento); // mostra/esconde na hora, sem gerar de novo
+    });
   }
 
   function alternarModoCaixa(modo) {
@@ -580,6 +627,7 @@
       })
     );
     document.getElementById('btnImprimirFechamento')?.addEventListener('click', imprimirFechamento);
+    prepararOpcaoAtendimentos();
     document.getElementById('formFuncionario')?.addEventListener('submit', salvarFuncionario);
     document.getElementById('btnCancelarEditFunc')?.addEventListener('click', limparFormFuncionario);
     document.getElementById('funcVencTipo')?.addEventListener('change', (e) => {

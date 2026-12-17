@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261217i" />
+  <link rel="stylesheet" href="style.css?v=20261217j" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -1320,6 +1320,10 @@
                 <button type="button" class="filtro-chip" data-atalho="mes-anterior">Mês anterior</button>
                 <button type="button" class="filtro-chip" data-atalho="7dias">Últimos 7 dias</button>
               </div>
+              <label class="filtro-check">
+                <input type="checkbox" id="fechIncluirAtendimentos" />
+                <span>Incluir todos os atendimentos do período</span>
+              </label>
               <div class="periodo-acoes">
                 <button type="submit" class="btn btn-primary" id="btnGerarFechamento"><i data-lucide="search"></i> Gerar fechamento</button>
                 <button type="button" class="btn btn-outline" id="btnImprimirFechamento" disabled><i data-lucide="printer"></i> Imprimir / PDF</button>
@@ -2512,7 +2516,7 @@
   <script src="documentos.js?v=20261216s"></script>
   <script src="prontuario.js?v=20261217c"></script>
   <script src="agenda.js?v=20261217i"></script>
-  <script src="financeiro.js?v=20261217g"></script>
+  <script src="financeiro.js?v=20261217j"></script>
   <script src="historico.js?v=20261216u"></script>
   <script src="exportar.js?v=20261215a"></script>
   <script src="master-conta.js?v=20261217c"></script>

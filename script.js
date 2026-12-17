@@ -904,10 +904,50 @@ function comTransicao(fn) {
   return window.DopinTransicao ? window.DopinTransicao.executar(fn) : Promise.resolve().then(fn);
 }
 
+// ---------- Configurações em subabas ----------
+// Cada card de Configurações tem data-cfg-sub; a seção mostra só os da subaba escolhida.
+// Subaba sem nenhum card disponível para o perfil/modalidade some da barra.
+let subabaConfig = 'clinica';
+function cardConfigDisponivel(card) {
+  if (card.classList.contains('hidden')) return false;
+  const consultorio = document.body.classList.contains('modo-consultorio');
+  if (consultorio && card.classList.contains('so-clinica')) return false;
+  if (!consultorio && card.classList.contains('so-consultorio')) return false;
+  return true;
+}
+function aplicarSubabaConfig(sub) {
+  const sec = document.getElementById('tab-config');
+  if (!sec) return;
+  const disponiveis = new Set(
+    [...sec.querySelectorAll('[data-cfg-sub]')].filter(cardConfigDisponivel).map((c) => c.dataset.cfgSub)
+  );
+  const botoes = [...document.querySelectorAll('#cfgSubabas [data-cfg-aba]')];
+  botoes.forEach((b) => b.classList.toggle('hidden', !disponiveis.has(b.dataset.cfgAba)));
+  if (sub) subabaConfig = sub;
+  if (!disponiveis.has(subabaConfig)) subabaConfig = botoes.map((b) => b.dataset.cfgAba).find((k) => disponiveis.has(k)) || 'clinica';
+  sec.dataset.cfgAba = subabaConfig;
+  botoes.forEach((b) => {
+    const ativo = b.dataset.cfgAba === subabaConfig;
+    b.classList.toggle('active', ativo);
+    b.setAttribute('aria-selected', ativo ? 'true' : 'false');
+  });
+}
+window.abrirSubabaConfig = function (sub) {
+  aplicarSubabaConfig(sub);
+  if (!document.getElementById('tab-config')?.classList.contains('active')) document.getElementById('navTabConfig')?.click();
+};
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('#cfgSubabas [data-cfg-aba]');
+  if (!b) return;
+  aplicarSubabaConfig(b.dataset.cfgAba);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
 function ativarAba(tabName) {
   document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName && !b.dataset.visao));
   document.querySelectorAll('.tab-content').forEach((s) => s.classList.toggle('active', s.id === `tab-${tabName}`));
   renderizarTudo();
+  if (tabName === 'config') aplicarSubabaConfig();
   if (tabName === 'pacientes') window.ConsultorioModule?.marcarNav();
   if (tabName === 'resumo' && window.ConsultorioModule) window.ConsultorioModule.aoAtivarResumo();
   if (tabName === 'agenda' && window.AgendaModule) window.AgendaModule.aoAtivar();

@@ -1394,29 +1394,6 @@ tfoot tr.row-total td {
   background: var(--turquoise-600);
 }
 
-.odonto-quadrantes {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-  margin-bottom: 18px;
-}
-
-.quadrante-box {
-  background: var(--bg-page);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 12px;
-}
-
-.quadrante-box h4 {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 0.88rem;
-  color: var(--petrol-800);
-  margin-bottom: 10px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
-}
-
 .tooth-plan-row {
   display: grid;
   grid-template-columns: 62px 1fr 88px 115px 92px;
@@ -1806,10 +1783,6 @@ td {
   .tab-btn {
     padding: 12px 12px;
     font-size: 0.86rem;
-  }
-
-  .odonto-quadrantes {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -2253,10 +2226,6 @@ td {
   .tooth-chip {
     padding: 7px 2px;
     min-height: 40px;
-  }
-
-  .quadrante-box {
-    padding: 8px;
   }
 
   .tooth-plan-row select {

@@ -308,3 +308,17 @@ test('excluir item já utilizado tira o atendimento do faturamento e anota a evo
   assert.equal((await chamar('DELETE', `/pacientes/p1/procedimentos/${p2}`)).status, 200);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM atendimentos').get().n, 0);
 });
+
+test('procedimento: dente inválido é recusado e item utilizado não é editado (só depois de desfazer)', async () => {
+  const { chamar, db } = await novoAmbiente();
+  assert.equal((await chamar('POST', '/pacientes/p1/procedimentos', { dente_fdi: '99', descricao: 'X', valor: 1 })).status, 400);
+  assert.equal((await chamar('POST', '/pacientes/p1/procedimentos', { dente_fdi: '', descricao: 'Profilaxia', valor: 100 })).status, 201);
+  const { json } = await chamar('POST', '/pacientes/p1/procedimentos', { dente_fdi: '55', descricao: 'Restauração', valor: 200 });
+  assert.equal((await chamar('POST', `/pacientes/p1/procedimentos/${json.id}/utilizar`, {})).status, 200);
+  const editar = await chamar('PUT', `/pacientes/p1/procedimentos/${json.id}`, { descricao: 'Outra', valor: 1, status: 'Pendente' });
+  assert.equal(editar.status, 409);
+  const linha = db.prepare('SELECT descricao, status, utilizado FROM procedimentos_paciente WHERE id = ?').get(json.id);
+  assert.deepEqual({ ...linha }, { descricao: 'Restauração', status: 'Realizado', utilizado: 1 });
+  assert.equal((await chamar('POST', `/pacientes/p1/procedimentos/${json.id}/desfazer-utilizacao`, {})).status, 200);
+  assert.equal((await chamar('PUT', `/pacientes/p1/procedimentos/${json.id}`, { descricao: 'Outra', valor: 1 })).status, 200);
+});

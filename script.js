@@ -1787,6 +1787,11 @@ window.excluirAtendimento = async function (atendimentoId) {
   }
 };
 
+// Mesmo nome da origem no formulário e na tabela (o valor gravado não muda)
+const ROTULOS_ORIGEM_SAIDA = { Gaveta: 'Gaveta (dinheiro)', 'Conta/Pix': 'Conta bancária / Pix', 'Desconto Produção': 'Desconto na produção' };
+const rotuloOrigemSaida = (origem) => ROTULOS_ORIGEM_SAIDA[origem] || origem || '';
+window.rotuloOrigemSaida = rotuloOrigemSaida;
+
 function renderizarSaidas() {
   const dataSelecionada = getDataAtiva();
   const saidasDia = window.db.saidas.filter((item) => item.data === dataSelecionada);
@@ -1802,7 +1807,7 @@ function renderizarSaidas() {
       <tr>
         <td><strong>${window.escapeHTML(saida.descricaoFinal)}</strong></td>
         <td>${window.escapeHTML(dentistaLabel)}</td>
-        <td>${window.escapeHTML(saida.origem)}</td>
+        <td>${window.escapeHTML(rotuloOrigemSaida(saida.origem))}</td>
         <td class="text-danger"><strong>${window.fmtBRL(saida.valor)}</strong></td>
         <td>${window.escapeHTML(saida.obs || '-')}</td>
         <td>${saida.vinculoTipo
@@ -2025,6 +2030,14 @@ function renderizarDiarioCaixa() {
     document.getElementById('cxGaveta').textContent = window.fmtBRL(entradasDinheiro - saidasGaveta);
   }
   document.getElementById('cxSaidas').textContent = window.fmtBRL(saidasReais);
+  const resultadoDia = totalLiquido - saidasReais;
+  const elResultado = document.getElementById('cxResultado');
+  if (elResultado) {
+    elResultado.textContent = window.fmtBRL(resultadoDia);
+    const card = document.getElementById('cardResultadoDia');
+    card?.classList.toggle('negativo', resultadoDia < 0);
+    card?.classList.toggle('positivo', resultadoDia > 0);
+  }
 
   document.getElementById('cxModalidadesBody').innerHTML =
     Object.entries(resumoModalidades)

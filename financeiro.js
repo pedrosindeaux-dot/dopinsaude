@@ -156,7 +156,7 @@
         <td>${dataBR(s.data)}</td>
         <td>${esc(s.categoria)}</td>
         <td>${esc(s.descricao_final)}${s.dentista_nome ? ` <small class="hint">(${esc(s.dentista_nome)})</small>` : ''}</td>
-        <td>${esc(s.origem)}</td>
+        <td>${esc(window.rotuloOrigemSaida ? window.rotuloOrigemSaida(s.origem) : s.origem)}</td>
         <td class="text-danger"><strong>${brl(s.valor)}</strong></td>
       </tr>`;
 

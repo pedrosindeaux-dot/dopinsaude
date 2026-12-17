@@ -4230,3 +4230,9 @@ table.tabela-cards#tabelaDocumentos td > .item-actions {
   .ag-profs-cel button { flex: none; border: 1px solid var(--border); background: var(--white); border-radius: 999px; padding: 8px 14px; font: 600 0.85rem Inter, sans-serif; color: var(--petrol-800); cursor: pointer; min-height: 40px; }
   .ag-profs-cel button.on { background: var(--turquoise-50); border-color: var(--turquoise-500); color: var(--turquoise-600); }
 }
+
+/* Diário de Caixa: número principal do dia */
+.kpi-resultado-dia { margin-bottom: 16px; border-left-width: 6px; }
+.kpi-resultado-dia strong { font-size: 2rem; }
+.kpi-resultado-dia.negativo strong { color: var(--danger, #dc2626); }
+.kpi-resultado-dia.positivo strong { color: var(--turquoise-600); }

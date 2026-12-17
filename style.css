@@ -4139,3 +4139,24 @@ table.tabela-cards#tabelaDocumentos td > .item-actions {
 @media (max-width: 760px) {
   .mapa-barra .btn { width: 100%; justify-content: center; }
 }
+
+/* Configurações em subabas: só a seção escolhida aparece */
+.config-subabas { display: inline-flex; flex-wrap: wrap; margin-bottom: 18px; }
+.config-subabas .caixa-modo-btn.hidden { display: none; }
+#tab-config[data-cfg-aba] [data-cfg-sub] { display: none; }
+#tab-config[data-cfg-aba="clinica"] [data-cfg-sub="clinica"],
+#tab-config[data-cfg-aba="equipe"] [data-cfg-sub="equipe"],
+#tab-config[data-cfg-aba="comissoes"] [data-cfg-sub="comissoes"],
+#tab-config[data-cfg-aba="funcionarios"] [data-cfg-sub="funcionarios"],
+#tab-config[data-cfg-aba="medicamentos"] [data-cfg-sub="medicamentos"],
+#tab-config[data-cfg-aba="assinatura"] [data-cfg-sub="assinatura"],
+#tab-config[data-cfg-aba="dados"] [data-cfg-sub="dados"] { display: block; }
+#tab-config[data-cfg-aba="clinica"] .two-col,
+#tab-config[data-cfg-aba="funcionarios"] .two-col,
+#tab-config[data-cfg-aba="medicamentos"] .two-col,
+#tab-config[data-cfg-aba="assinatura"] .two-col,
+#tab-config[data-cfg-aba="dados"] .two-col { display: none; }
+@media (max-width: 760px) {
+  .config-subabas { display: flex; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .config-subabas .caixa-modo-btn { flex: none; white-space: nowrap; }
+}

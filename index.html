@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261217f" />
+  <link rel="stylesheet" href="style.css?v=20261217g" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -1595,8 +1595,18 @@
           </button>
         </div>
 
+        <div class="caixa-modo config-subabas no-print" id="cfgSubabas" role="tablist" aria-label="Seções das configurações">
+          <button type="button" class="caixa-modo-btn active" data-cfg-aba="clinica" data-txt-consultorio="Consultório">Clínica</button>
+          <button type="button" class="caixa-modo-btn" data-cfg-aba="equipe" data-txt-consultorio="Senha">Equipe e acessos</button>
+          <button type="button" class="caixa-modo-btn" data-cfg-aba="comissoes">Comissões e taxas</button>
+          <button type="button" class="caixa-modo-btn" data-cfg-aba="funcionarios">Funcionários</button>
+          <button type="button" class="caixa-modo-btn" data-cfg-aba="medicamentos">Medicamentos</button>
+          <button type="button" class="caixa-modo-btn" data-cfg-aba="assinatura">Assinatura</button>
+          <button type="button" class="caixa-modo-btn" data-cfg-aba="dados">Dados e histórico</button>
+        </div>
+
         <!-- Assinatura do DôPin (Asaas) -->
-        <div class="card" id="cardAssinatura">
+        <div class="card" id="cardAssinatura" data-cfg-sub="assinatura">
           <div class="card-header">
             <h3><i data-lucide="credit-card"></i> Assinatura DôPin Saúde</h3>
             <span class="hint" data-txt-consultorio="Plano Consultório, cobrado mensalmente no cartão de crédito.">Plano único com acesso completo, cobrado mensalmente no cartão de crédito.</span>
@@ -1605,7 +1615,7 @@
         </div>
 
         <!-- Dados da Clínica + Logo (R2) -->
-        <div class="card clinic-profile-card" id="cardPerfilClinica">
+        <div class="card clinic-profile-card" id="cardPerfilClinica" data-cfg-sub="clinica">
           <div class="card-header">
             <h3><i data-lucide="building-2"></i> <span data-txt-consultorio="Perfil Profissional &amp; Logomarca">Dados da Clínica &amp; Logomarca</span></h3>
             <span class="hint" data-txt-consultorio="Seus dados e sua logo aparecem no cabeçalho do sistema e em receitas, atestados, declarações e prontuários. Enquanto você não enviar sua logo, usamos a logo do DôPin Saúde.">A logo é inserida automaticamente nos documentos e impressos.</span>
@@ -1674,7 +1684,7 @@
         </div>
 
         <!-- Funcionários CLT: salário pago entra automaticamente em Saídas -->
-        <div class="card" id="cardFuncionarios">
+        <div class="card" id="cardFuncionarios" data-cfg-sub="funcionarios">
           <div class="card-header">
             <h3><i data-lucide="briefcase"></i> Funcionários CLT</h3>
             <span class="hint">O salário de cada mês (competência) vence no 5º dia útil (segunda a sexta) do mês seguinte, ou no dia fixo informado. Ao marcar "Pago", o valor é lançado em Saídas (categoria SALÁRIOS).</span>
@@ -1729,7 +1739,7 @@
 
         <div class="two-col">
           <!-- Alteração da Senha Administrativa (Item 15) -->
-          <div class="card">
+          <div class="card" data-cfg-sub="equipe">
             <div class="card-header">
               <h3><i data-lucide="key-round"></i> <span data-txt-consultorio="Alterar Senha de Acesso">Alterar Senha Administrativa</span></h3>
             </div>
@@ -1755,7 +1765,7 @@
           </div>
 
           <!-- Comissão Geral de Venda -->
-          <div class="card so-clinica">
+          <div class="card so-clinica" data-cfg-sub="comissoes">
             <div class="card-header">
               <h3>Comissão de Venda (%)</h3>
             </div>
@@ -1770,7 +1780,7 @@
           </div>
 
           <!-- Dentistas Prestadores -->
-          <div class="card so-clinica">
+          <div class="card so-clinica" data-cfg-sub="equipe">
             <div class="card-header"><h3>Dentistas Prestadores (Acesso)</h3></div>
             <form id="formAddDentista" class="inline-form">
               <input type="text" id="cfgDentistaNome" placeholder="Nome (ex: Dra. Ana)" required />
@@ -1782,7 +1792,7 @@
           </div>
 
           <!-- Acessos da Recepção -->
-          <div class="card so-clinica">
+          <div class="card so-clinica" data-cfg-sub="equipe">
             <div class="card-header"><h3>Acessos da Recepção</h3></div>
             <form id="formAddRecepcao" class="inline-form">
               <input type="text" id="cfgRecepcaoNome" placeholder="Nome (ex: Ana Recepção)" required />
@@ -1794,7 +1804,7 @@
           </div>
 
           <!-- Especialidades & Taxas (somente Clínica) -->
-          <div class="card so-clinica">
+          <div class="card so-clinica" data-cfg-sub="comissoes">
             <div class="card-header"><h3 data-txt-consultorio="Especialidades / Tipos de Atendimento">Repasse por Especialidade (%)</h3></div>
             <form id="formAddEspecialidade" class="inline-form">
               <input type="text" id="cfgEspNome" placeholder="Nova especialidade" required />
@@ -1804,14 +1814,14 @@
             <ul id="listaEspecialidades" class="editable-list"></ul>
           </div>
 
-          <div class="card so-clinica">
+          <div class="card so-clinica" data-cfg-sub="comissoes">
             <div class="card-header"><h3>Taxas da Maquineta (%)</h3></div>
             <ul id="listaTaxas" class="editable-list"></ul>
           </div>
         </div>
 
         <!-- Exportar dados em planilha (.csv) -->
-        <div class="card" id="cardExportar">
+        <div class="card" id="cardExportar" data-cfg-sub="dados">
           <div class="card-header">
             <h3><i data-lucide="file-spreadsheet"></i> Exportar dados em planilha</h3>
             <span class="hint">Arquivos .csv que abrem no Excel, Google Planilhas e LibreOffice. Bom para ter uma cópia dos dados.</span>
@@ -1836,7 +1846,7 @@
         </div>
 
         <!-- Histórico de alterações (registro de auditoria do servidor) -->
-        <div class="card" id="cardHistorico">
+        <div class="card" id="cardHistorico" data-cfg-sub="dados">
           <div class="card-header">
             <h3><i data-lucide="history"></i> Histórico de alterações</h3>
             <span class="hint">Quem excluiu, editou, aprovou ou pagou o quê, e quando. Somente leitura.</span>
@@ -1886,7 +1896,7 @@
         </div>
 
         <!-- Consultório: banco de medicamentos dentro de Configuração (blocos movidos pelo consultorio.js) -->
-        <div id="configMedicamentosSlot" class="so-consultorio"></div>
+        <div id="configMedicamentosSlot" class="so-consultorio" data-cfg-sub="medicamentos"></div>
       </section>
 
       <!-- ==================== ABA MASTER 1: CRIAR CLÍNICA + 1º ACESSO ==================== -->
@@ -2495,7 +2505,7 @@
   <script src="documentos.js?v=20261216s"></script>
   <script src="prontuario.js?v=20261217c"></script>
   <script src="agenda.js?v=20261215q"></script>
-  <script src="financeiro.js?v=20261201c"></script>
+  <script src="financeiro.js?v=20261217g"></script>
   <script src="historico.js?v=20261216u"></script>
   <script src="exportar.js?v=20261215a"></script>
   <script src="master-conta.js?v=20261217c"></script>
@@ -2503,7 +2513,7 @@
   <script src="master-excluir.js?v=20261201c"></script>
   <script src="master-importar.js?v=20261203a"></script>
   <script src="consultorio.js?v=20261204a"></script>
-  <script src="script.js?v=20261217f"></script>
+  <script src="script.js?v=20261217g"></script>
   <script src="responsive.js?v=20261201c"></script>
 </body>
 </html>

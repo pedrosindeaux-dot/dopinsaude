@@ -464,7 +464,7 @@
     banner.className = `alerta-salarios no-print ${atrasados.length ? 'grave' : ''}`;
     banner.innerHTML = `
       <span class="alerta-salarios-texto">${partes.join('<br>')}</span>
-      <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('navTabConfig')?.click(); setTimeout(() => document.getElementById('cardFuncionarios')?.scrollIntoView({ behavior: 'smooth' }), 80);">Ver funcionários</button>`;
+      <button type="button" class="btn btn-sm btn-outline" onclick="window.abrirSubabaConfig ? window.abrirSubabaConfig('funcionarios') : document.getElementById('navTabConfig')?.click(); setTimeout(() => document.getElementById('cardFuncionarios')?.scrollIntoView({ behavior: 'smooth' }), 80);">Ver funcionários</button>`;
   }
 
   async function recarregarFuncionarios() {

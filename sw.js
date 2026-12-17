@@ -27,6 +27,7 @@ const ARQUIVOS = [
   'consultorio.js',
   'script.js',
   'responsive.js',
+  'celular.js',
   'favicon.svg',
   'favicon.ico',
   'apple-touch-icon.png',

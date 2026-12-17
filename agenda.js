@@ -107,12 +107,55 @@
 
   const modoConsultorio = () => document.body.classList.contains('modo-consultorio');
 
+  // Celular: um profissional por vez, escolhido nos botões acima da grade (não mexe no filtro salvo do computador).
+  // undefined = ainda não escolhido; null = todos; id = um profissional.
+  let profCelular;
+  const ehCelular = () => window.matchMedia('(max-width: 760px)').matches;
+  const usaEscolhaCelular = () => ehCelular() && !isProfissional() && !modoConsultorio() && profissionais().length > 1;
+
   function profsExibidos() {
     const lista = profissionais();
     // No consultório o filtro "Visualizar profissional" não aparece: mostra todos.
     if (isProfissional() || modoConsultorio()) return lista;
+    if (usaEscolhaCelular()) {
+      if (profCelular === undefined) {
+        carregarFiltro();
+        profCelular = (lista.find((d) => profsVisiveis.has(d.id)) || lista[0])?.id ?? null;
+      }
+      if (profCelular && lista.some((d) => d.id === profCelular)) return lista.filter((d) => d.id === profCelular);
+      if (profCelular === null) return lista;
+    }
     carregarFiltro();
     return lista.filter((d) => profsVisiveis.has(d.id));
+  }
+
+  // Celular: faixa com os 7 dias da semana e botões de profissional
+  function desenharCelular() {
+    const semana = document.getElementById('agSemanaCel');
+    if (semana) {
+      const [a, m, d] = dataSel.split('-').map(Number);
+      const base = new Date(a, m - 1, d - new Date(a, m - 1, d).getDay());
+      const NOMES = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+      let html = '';
+      for (let i = 0; i < 7; i++) {
+        const dia = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+        const iso = isoDe(dia.getFullYear(), dia.getMonth(), dia.getDate());
+        html += `<button type="button" data-iso="${iso}" class="${iso === dataSel ? 'on' : ''}${iso === hoje() ? ' hoje' : ''}" aria-label="${fmtDataLonga(iso)}"${iso === dataSel ? ' aria-current="date"' : ''}>${NOMES[i]}<b>${dia.getDate()}</b></button>`;
+      }
+      semana.innerHTML = html;
+    }
+    const chips = document.getElementById('agProfsCel');
+    if (chips) {
+      if (!usaEscolhaCelular()) {
+        chips.innerHTML = '';
+      } else {
+        const exibidos = profsExibidos();
+        const lista = profissionais();
+        chips.innerHTML = lista
+          .map((d) => `<button type="button" data-prof="${esc(d.id)}" class="${exibidos.length === 1 && exibidos[0].id === d.id ? 'on' : ''}">${esc(d.nome)}</button>`)
+          .join('') + `<button type="button" data-prof="*" class="${profCelular === null ? 'on' : ''}">Todos</button>`;
+      }
+    }
   }
 
   // ---------- dados ----------
@@ -163,6 +206,7 @@
     desenharFiltro();
     desenharLegenda();
     desenharGrade();
+    desenharCelular();
   }
 
   function desenharMiniCalendario() {
@@ -672,6 +716,16 @@
       const b = e.target.closest('[data-iso]');
       if (b) irPara(b.dataset.iso);
     });
+    el('agSemanaCel')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-iso]');
+      if (b) irPara(b.dataset.iso);
+    });
+    el('agProfsCel')?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-prof]');
+      if (!b) return;
+      profCelular = b.dataset.prof === '*' ? null : b.dataset.prof;
+      desenhar();
+    });
     el('agFiltroProf')?.addEventListener('change', (e) => {
       if (e.target.type !== 'checkbox') return;
       if (e.target.checked) profsVisiveis.add(e.target.value);
@@ -748,6 +802,7 @@
   function limpar() {
     cacheMes.clear();
     profsVisiveis = null;
+    profCelular = undefined;
     dataSel = '';
     mesVisivel = '';
     ultimoDiaRolado = '';

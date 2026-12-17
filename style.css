@@ -4173,3 +4173,58 @@ table.tabela-cards#tabelaDocumentos td > .item-actions {
   #tab-caixa > .subabas-financeiro { display: flex; flex-wrap: nowrap; overflow-x: auto; width: auto; max-width: 100%; }
   .subabas-financeiro .caixa-modo-btn { flex: none; white-space: nowrap; }
 }
+
+/* ==================== CELULAR: BARRA INFERIOR, TOPO ENXUTO, CARTÕES E AGENDA ==================== */
+.cel-barra, .cel-mais-menu, .ag-semana-cel, .ag-profs-cel { display: none; }
+@media (max-width: 760px) {
+  /* Topo: só a marca e a data (quando a tela usa a data); o resto vai para "Mais" */
+  .tabs-nav { display: none !important; }
+  .topbar { flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; padding: 10px 14px !important; gap: 8px !important; }
+  .topbar .logo-badge { display: none !important; }
+  .topbar .brand { min-width: 0; width: auto !important; flex: 0 1 auto !important; }
+  .topbar .clinic-badge { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header-controls { width: auto !important; margin-left: auto !important; flex: none !important; flex-wrap: nowrap !important; gap: 6px !important; }
+  .header-controls > :not(.date-picker-box) { display: none !important; }
+  .header-controls > .date-picker-box.fora-de-uso { display: none !important; }
+  /* Sem internet ou com alterações esperando envio, o aviso continua no topo */
+  .header-controls > #statusConexao.offline,
+  .header-controls > #statusConexao:has(.status-pendencias:not(.hidden)) { display: flex !important; }
+  .header-controls .date-picker-box { padding: 4px 8px !important; }
+  .header-controls .date-picker-box label { font-size: 0 !important; gap: 0 !important; }
+  .header-controls .date-picker-box input { width: 136px !important; min-width: 136px !important; font-size: 0.85rem !important; padding: 4px 6px !important; }
+  .container { margin-bottom: 96px !important; }
+
+  /* Barra inferior */
+  .cel-barra { display: grid; grid-template-columns: repeat(var(--n, 5), 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 900; background: var(--white); border-top: 1px solid var(--border); box-shadow: 0 -4px 14px rgba(6, 40, 61, 0.08); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
+  .cel-barra button { background: none; border: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; min-height: 54px; font: 600 0.68rem Inter, sans-serif; color: var(--text-muted); cursor: pointer; position: relative; }
+  .cel-barra button svg { width: 22px; height: 22px; }
+  .cel-barra button.active { color: var(--turquoise-600); }
+  .cel-barra .nav-badge-count { position: absolute; top: 2px; left: calc(50% + 6px); font-size: 0.62rem; padding: 0 5px; }
+  .cel-mais-menu.aberto { display: block; position: fixed; left: 8px; right: 8px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 901; background: var(--white); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 10px 30px rgba(6, 40, 61, 0.2); padding: 6px; }
+  .cel-mais-menu button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 14px 12px; background: none; border: 0; border-radius: 10px; font: 600 0.95rem Inter, sans-serif; color: var(--petrol-800); cursor: pointer; }
+  .cel-mais-menu button.active { background: var(--turquoise-50); color: var(--turquoise-600); }
+
+  /* Atendimentos do dia: cartão curto (tocar mostra detalhes e ações) */
+  #tabelaMapa tbody tr td:nth-child(5), #tabelaMapa tbody tr td:nth-child(6), #tabelaMapa tbody tr td:nth-child(7),
+  #tabelaMapa tbody tr td:nth-child(8), #tabelaMapa tbody tr td:nth-child(9), #tabelaMapa tbody tr td:nth-child(11) { display: none !important; }
+  #tabelaMapa tbody tr.cel-aberto td:nth-child(5), #tabelaMapa tbody tr.cel-aberto td:nth-child(8),
+  #tabelaMapa tbody tr.cel-aberto td:nth-child(11) { display: block !important; }
+  body:not(.modo-consultorio) #tabelaMapa tbody tr.cel-aberto td:nth-child(6),
+  body:not(.modo-consultorio) #tabelaMapa tbody tr.cel-aberto td:nth-child(7),
+  body:not(.modo-consultorio) #tabelaMapa tbody tr.cel-aberto td:nth-child(9) { display: block !important; }
+  #tabelaMapa tbody tr { cursor: pointer; position: relative; }
+  #tabelaMapa tbody tr:not(.cel-aberto):not(:has(td.td-vazio))::after { content: 'Toque para ver detalhes e ações'; display: block; padding: 6px 0 2px; font-size: 0.78rem; font-weight: 600; color: var(--turquoise-600); }
+
+  /* Agenda: semana em faixa + um profissional por vez */
+  #tab-agenda .agenda-lateral { display: none !important; }
+  #tab-agenda .agenda-titulo { display: none; }
+  .ag-semana-cel { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 6px 0 10px; }
+  .ag-semana-cel button { border: 1px solid var(--border); background: var(--white); border-radius: 10px; padding: 6px 0; font: 600 0.72rem Inter, sans-serif; color: var(--text-muted); cursor: pointer; min-height: 48px; }
+  .ag-semana-cel button b { display: block; font-size: 1rem; color: var(--petrol-800); }
+  .ag-semana-cel button.hoje { border-color: var(--turquoise-500); }
+  .ag-semana-cel button.on { background: var(--petrol-800); border-color: var(--petrol-800); color: var(--turquoise-100); }
+  .ag-semana-cel button.on b { color: var(--white); }
+  .ag-profs-cel:not(:empty) { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; }
+  .ag-profs-cel button { flex: none; border: 1px solid var(--border); background: var(--white); border-radius: 999px; padding: 8px 14px; font: 600 0.85rem Inter, sans-serif; color: var(--petrol-800); cursor: pointer; min-height: 40px; }
+  .ag-profs-cel button.on { background: var(--turquoise-50); border-color: var(--turquoise-500); color: var(--turquoise-600); }
+}

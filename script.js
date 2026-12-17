@@ -882,6 +882,7 @@ function configurarNavegacao() {
         ativarAba(target);
         // Consultório: "Pacientes" e "Prontuários" são visões da mesma aba
         if (target === 'pacientes' && isConsultorio()) window.ConsultorioModule?.definirVisaoPacientes(btn.dataset.visao || '');
+        window.CelularModule?.sincronizar();
       });
     });
   });
@@ -1034,6 +1035,7 @@ function sincronizarMenuAgrupado() {
   }
   // A data do topo só aparece nas telas que usam a data
   document.querySelector('.date-picker-box')?.classList.toggle('fora-de-uso', !ABAS_COM_DATA.includes(ativa));
+  window.CelularModule?.sincronizar();
 }
 
 function ativarAba(tabName) {

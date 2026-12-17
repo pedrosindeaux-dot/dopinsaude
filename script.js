@@ -525,55 +525,9 @@ async function obterPacienteProvisorioMapa() {
 
 // ==================== AUTENTICAÇÃO & PERFIS ====================
 function configurarLogin() {
-  const botoesPerfil = document.querySelectorAll('.perfil-btn');
-  const inputPerfil = document.getElementById('loginPerfil');
-  const inputUsuario = document.getElementById('loginUsuario');
-
-  const atualizarPerfilLogin = (perfil) => {
-    inputPerfil.value = perfil;
-    if (perfil === 'Profissional') inputUsuario.placeholder = 'ex: dra.ana';
-    else if (perfil === 'Recepção') inputUsuario.placeholder = 'ex: recepcao';
-    else inputUsuario.placeholder = 'Usuário administrativo';
-    document.getElementById('loginErro').classList.add('hidden');
-  };
-
-  botoesPerfil.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      botoesPerfil.forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      atualizarPerfilLogin(btn.dataset.perfil);
-    });
-  });
-
-  // Modalidade de atendimento: Clínica (perfis) x Consultório (login e senha direto)
-  const botoesModalidade = document.querySelectorAll('.modalidade-btn');
-  const inputModalidade = document.getElementById('loginModalidade');
-  const selecionarModalidade = (modalidade) => {
-    const mod = modalidade === 'consultorio' ? 'consultorio' : 'clinica';
-    inputModalidade.value = mod;
-    botoesModalidade.forEach((b) => {
-      const ativo = b.dataset.modalidade === mod;
-      b.classList.toggle('active', ativo);
-      b.setAttribute('aria-selected', ativo ? 'true' : 'false');
-    });
-    document.getElementById('perfilTabsClinica')?.classList.toggle('hidden', mod === 'consultorio');
-    const desc = document.getElementById('loginDescModalidade');
-    if (mod === 'consultorio') {
-      if (desc) desc.textContent = 'Acesso do profissional: informe seu usuário e senha.';
-      inputUsuario.placeholder = 'Seu usuário do consultório';
-    } else {
-      if (desc) desc.textContent = 'Selecione seu perfil de acesso e informe suas credenciais.';
-      atualizarPerfilLogin(inputPerfil.value || 'Profissional');
-    }
-    document.getElementById('loginErro').classList.add('hidden');
-    try { localStorage.setItem('dopin_modalidade_login', mod); } catch { /* ignora */ }
-  };
-  botoesModalidade.forEach((btn) => btn.addEventListener('click', () => selecionarModalidade(btn.dataset.modalidade)));
-
-  atualizarPerfilLogin('Profissional');
-  let modalidadeSalva = 'clinica';
-  try { modalidadeSalva = localStorage.getItem('dopin_modalidade_login') || 'clinica'; } catch { /* ignora */ }
-  selecionarModalidade(modalidadeSalva);
+  // Só usuário e senha: o servidor sabe se a conta é de clínica ou consultório e qual é o perfil
+  ['loginUsuario', 'loginSenha'].forEach((id) =>
+    document.getElementById(id).addEventListener('input', () => document.getElementById('loginErro').classList.add('hidden')));
 
   document.getElementById('btnToggleLoginSenha').addEventListener('click', () => {
     const inp = document.getElementById('loginSenha');
@@ -598,7 +552,7 @@ function configurarLogin() {
     btnSubmit.disabled = true;
 
     try {
-      const res = await DopinAPI.login(usuarioDigitado, senhaDigitada, inputModalidade.value);
+      const res = await DopinAPI.login(usuarioDigitado, senhaDigitada);
       DopinAPI.setToken(res.token, manter);
       const u = res.usuario;
       await iniciarSessao(
@@ -615,8 +569,6 @@ function configurarLogin() {
         manter
       );
     } catch (err) {
-      // Login de outra modalidade: já deixa a aba certa selecionada
-      if (err.status === 409 && err.dados?.modalidade_correta) selecionarModalidade(err.dados.modalidade_correta);
       erroEl.textContent = err.message || 'Usuário ou senha incorretos.';
       erroEl.classList.remove('hidden');
     } finally {

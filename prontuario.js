@@ -2088,7 +2088,7 @@
   }
 
   async function excluirDocumento(docId) {
-    if (!confirm('Deseja excluir permanentemente este arquivo da nuvem?')) return;
+    if (!confirm('Deseja excluir permanentemente este arquivo?')) return;
     try {
       await DopinAPI.excluirDocumento(docId);
       if (pacienteAtualId) await carregarDadosProntuario(pacienteAtualId);

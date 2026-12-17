@@ -21,11 +21,11 @@
       $('mcEmail').value = conta.email || '';
       $('mcStatusSenha').textContent = conta.senha_personalizada
         ? 'Você está usando a senha definida neste painel.'
-        : 'Você ainda está usando a senha inicial configurada na Cloudflare. Recomendamos trocá-la aqui.';
+        : 'Você ainda está usando a senha inicial do sistema. Recomendamos trocá-la aqui.';
       const aviso = $('mcAvisoEmail');
       const avisos = [];
       if (!conta.email) avisos.push('Cadastre um <strong>e-mail de recuperação</strong> para poder redefinir a senha caso a esqueça.');
-      if (!conta.envio_email_configurado) avisos.push('O envio de e-mails ainda não está ligado no Worker (Secret <strong>RESEND_API_KEY</strong>). Até lá, o "Esqueci minha senha" não envia o link.');
+      if (!conta.envio_email_configurado) avisos.push('O envio de e-mails ainda não está configurado. Até lá, o "Esqueci minha senha" não envia o link.');
       aviso.innerHTML = `<span class="alerta-salarios-texto">${avisos.join('<br>')}</span>`;
       aviso.classList.toggle('hidden', avisos.length === 0);
       $('btnMcTesteEmail').disabled = !conta.email;

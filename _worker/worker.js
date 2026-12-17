@@ -617,7 +617,7 @@ async function enviarEmail(env, { para, assunto, html, texto }) {
     }
     return;
   }
-  throw new Error('Envio de e-mail não configurado no Worker (falta o Secret RESEND_API_KEY).');
+  throw new Error('Envio de e-mail não configurado.');
 }
 
 function htmlEmailDopin(titulo, corpoHtml) {
@@ -1001,14 +1001,14 @@ async function verificarChaveAsaas(env, origem = 'agendada') {
     origem
   };
   if (!env.ASAAS_API_KEY) {
-    resultado.erro = 'A chave do Asaas (ASAAS_API_KEY) não está configurada no Worker.';
+    resultado.erro = 'A chave do Asaas não está configurada.';
   } else {
     try {
       const r = await asaasFetch(env, 'GET', '/customers?limit=1');
       resultado.ok = r.ok;
       if (!r.ok) {
         resultado.erro = r.status === 401
-          ? 'O Asaas recusou a chave (401). Gere uma nova chave de API no Asaas e atualize ASAAS_API_KEY no Worker.'
+          ? 'O Asaas recusou a chave (401). Gere uma nova chave de API no Asaas e atualize a chave no sistema.'
           : `O Asaas respondeu com erro ${r.status}. Tente "Verificar agora" mais tarde.`;
       }
     } catch (e) {
@@ -2866,7 +2866,7 @@ export default {
       const clinica = await env.DB.prepare('SELECT logo_r2_key FROM clinicas WHERE id = ?').bind(cid).first();
       if (!clinica?.logo_r2_key) return responderJson(request, { erro: 'Logo não cadastrada.' }, 404);
       const obj = await env.ARQUIVOS.get(clinica.logo_r2_key);
-      if (!obj) return responderJson(request, { erro: 'Arquivo de logo ausente no R2.' }, 404);
+      if (!obj) return responderJson(request, { erro: 'Arquivo de logo não encontrado.' }, 404);
       return new Response(obj.body, {
         status: 200,
         headers: obterHeadersCors(request, obj.httpMetadata?.contentType || 'image/png')
@@ -3680,7 +3680,7 @@ export default {
       if (!doc) return responderJson(request, { erro: 'Documento não encontrado.' }, 404);
 
       const objeto = await env.ARQUIVOS.get(doc.r2_key);
-      if (!objeto) return responderJson(request, { erro: 'Ficheiro ausente no R2.' }, 404);
+      if (!objeto) return responderJson(request, { erro: 'Arquivo não encontrado.' }, 404);
 
       return new Response(objeto.body, {
         status: 200,

@@ -46,7 +46,7 @@
     if (!v) {
       box.classList.add('alerta');
       txt.textContent = 'Ainda não verificada';
-      det.textContent = 'Clique em "Verificar agora". A verificação automática diária começa quando o agendamento (Cron Trigger) estiver ligado no Worker.';
+      det.textContent = 'Clique em "Verificar agora". A verificação automática diária começa quando o agendamento diário estiver ligado.';
       return;
     }
     const quando = new Date(v.em);
@@ -60,7 +60,7 @@
     } else if (horas > 50) {
       box.classList.add('alerta');
       txt.textContent = 'OK, mas sem verificação recente';
-      det.textContent = `Última verificação em ${dataTxt} (${amb}). Confira se o agendamento diário (Cron Trigger) está ligado no Worker.`;
+      det.textContent = `Última verificação em ${dataTxt} (${amb}). Confira se o agendamento diário está ligado.`;
     } else {
       box.classList.add('ok');
       txt.textContent = 'Funcionando';

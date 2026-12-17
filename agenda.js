@@ -200,7 +200,7 @@
     document.getElementById('btnNovoAgendamento')?.classList.toggle('hidden', !podeAgendar());
     document.getElementById('btnConfirmacoes')?.classList.toggle('hidden', !podeAgendar());
     document.getElementById('agFiltroProfBox')?.classList.toggle('hidden', prof || modoConsultorio());
-    document.querySelector('#tab-agenda .agenda-titulo').textContent = prof ? 'MINHA AGENDA' : 'AGENDA';
+    document.querySelector('#tab-agenda .agenda-titulo').textContent = prof ? 'Minha agenda' : 'Agenda';
     document.getElementById('agDataTitulo').textContent = fmtDataLonga(dataSel);
     desenharMiniCalendario();
     desenharFiltro();

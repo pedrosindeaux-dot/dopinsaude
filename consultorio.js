@@ -50,7 +50,7 @@
 
   // ---------- Banco de medicamentos: dentro de Configuração no Consultório ----------
   function posicionarMedicamentos(consultorio) {
-    const blocos = ['cardFormMedicamento', 'cardListaMedicamentos'].map((id) => document.getElementById(id)).filter(Boolean);
+    const blocos = ['medBarraNovo', 'cardFormMedicamento', 'cardListaMedicamentos'].map((id) => document.getElementById(id)).filter(Boolean);
     const destino = consultorio
       ? document.getElementById('configMedicamentosSlot')
       : document.getElementById('tab-medicamentos');

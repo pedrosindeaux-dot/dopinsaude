@@ -1318,6 +1318,20 @@ function configurarFormularios() {
   };
   selectSaida.addEventListener('change', atualizarCamposSaida);
 
+  // Saídas: lista primeiro, formulário completo no botão "Nova saída"
+  const abrirFormSaida = (abrir) => {
+    const card = document.getElementById('cardFormSaida');
+    if (!card) return;
+    card.classList.toggle('fechado', !abrir);
+    document.getElementById('saidaBarraNova')?.classList.toggle('hidden', abrir);
+    if (abrir) setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+  };
+  document.getElementById('btnNovaSaida')?.addEventListener('click', () => {
+    abrirFormSaida(true);
+    setTimeout(() => document.getElementById('sDescricao')?.focus(), 250);
+  });
+  document.getElementById('btnFecharFormSaida')?.addEventListener('click', () => abrirFormSaida(false));
+
   document.getElementById('formSaidas').addEventListener('submit', async (evento) => {
     evento.preventDefault();
     const categoria = selectSaida.value;

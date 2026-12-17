@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261217m" />
+  <link rel="stylesheet" href="style.css?v=20261217n" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -1056,10 +1056,19 @@
 
       <!-- ==================== ABA BANCO DE MEDICAMENTOS (D1) ==================== -->
       <section id="tab-medicamentos" class="tab-content">
-        <div class="card" id="cardFormMedicamento">
+        <div class="mapa-barra no-print" id="medBarraNovo">
+          <button type="button" class="btn btn-primary" id="btnNovoMedicamento">
+            <i data-lucide="plus-circle"></i> <span>Adicionar medicamento</span>
+          </button>
+        </div>
+
+        <div class="card fechado" id="cardFormMedicamento">
           <div class="card-header">
             <h2 id="tituloFormMed"><i data-lucide="pill"></i> Adicionar Medicamento ao Banco</h2>
             <span class="hint">Cadastro centralizado da clínica usado nos receituários comum e especial.</span>
+            <button type="button" id="btnFecharFormMed" class="btn btn-outline btn-sm mapa-fechar-form no-print">
+              <i data-lucide="x"></i> Fechar
+            </button>
           </div>
 
           <form id="formMedicamento" class="grid-form">
@@ -1169,9 +1178,18 @@
 
       <!-- ==================== ABA 2: SAÍDAS ==================== -->
       <section id="tab-saidas" class="tab-content">
-        <div class="card">
+        <div class="mapa-barra no-print" id="saidaBarraNova">
+          <button type="button" class="btn btn-primary" id="btnNovaSaida">
+            <i data-lucide="minus-circle"></i> <span>Nova saída</span>
+          </button>
+        </div>
+
+        <div class="card fechado" id="cardFormSaida">
           <div class="card-header">
             <h2 data-txt-consultorio="Registrar Saída de Caixa">Registrar Saída de Caixa / Desconto Dentista</h2>
+            <button type="button" id="btnFecharFormSaida" class="btn btn-outline btn-sm mapa-fechar-form no-print">
+              <i data-lucide="x"></i> Fechar
+            </button>
           </div>
 
           <form id="formSaidas" class="grid-form">
@@ -2519,7 +2537,7 @@
   <script src="offline.js?v=20261217c"></script>
   <script src="api.js?v=20261216u"></script>
   <script src="billing.js?v=20261201c"></script>
-  <script src="medicamentos.js?v=20261201c"></script>
+  <script src="medicamentos.js?v=20261217n"></script>
   <script src="pdf-documentos.js?v=20261216s"></script>
   <script src="documentos.js?v=20261216s"></script>
   <script src="prontuario.js?v=20261217c"></script>
@@ -2531,8 +2549,8 @@
   <script src="master-precos.js?v=20261217c"></script>
   <script src="master-excluir.js?v=20261201c"></script>
   <script src="master-importar.js?v=20261203a"></script>
-  <script src="consultorio.js?v=20261204a"></script>
-  <script src="script.js?v=20261217l"></script>
+  <script src="consultorio.js?v=20261217n"></script>
+  <script src="script.js?v=20261217n"></script>
   <script src="responsive.js?v=20261201c"></script>
   <script src="celular.js?v=20261217i"></script>
 </body>

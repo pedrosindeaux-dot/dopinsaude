@@ -4129,3 +4129,13 @@ table.tabela-cards#tabelaDocumentos td > .item-actions {
 .aprov-tudo-em-dia { text-align: center; padding: 40px 16px; color: var(--text-muted); }
 .aprov-tudo-em-dia strong { display: block; font-size: 1.1rem; color: var(--petrol-800); margin-bottom: 4px; }
 .aprov-ok { width: 56px; height: 56px; border-radius: 50%; background: var(--turquoise-100); color: var(--turquoise-600); display: grid; place-items: center; margin: 0 auto 12px; }
+
+/* Atendimentos do Dia: lista primeiro, formulário completo no botão "Novo atendimento" */
+.mapa-barra { display: flex; justify-content: flex-end; margin-bottom: 16px; }
+.mapa-barra.hidden { display: none; }
+#cardFormMapa.fechado { display: none; }
+#cardFormMapa .card-header { flex-wrap: wrap; gap: 8px; }
+.mapa-fechar-form { margin-left: auto; }
+@media (max-width: 760px) {
+  .mapa-barra .btn { width: 100%; justify-content: center; }
+}

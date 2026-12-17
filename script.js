@@ -334,6 +334,14 @@ document.addEventListener('DOMContentLoaded', () => {
   configurarFormularios();
   configurarOrdenacaoMapa();
   document.getElementById('btnCancelarEdicaoMapa')?.addEventListener('click', sairModoEdicaoMapa);
+  document.getElementById('btnNovoAtendimentoMapa')?.addEventListener('click', () => {
+    abrirFormMapa(true);
+    setTimeout(() => document.getElementById('mPacienteBusca')?.focus(), 250);
+  });
+  document.getElementById('btnFecharFormMapa')?.addEventListener('click', () => {
+    if (document.getElementById('cardFormMapa')?.classList.contains('modo-edicao')) sairModoEdicaoMapa();
+    abrirFormMapa(false);
+  });
   if (window.AgendaModule) window.AgendaModule.init();
   configurarConexao();
   if (window.ProntuarioModule) window.ProntuarioModule.init();
@@ -700,6 +708,9 @@ async function iniciarSessaoInterno(dados, salvarNoStorage = false) {
     hintMapaProf.classList.add('hidden');
     abasDesbloqueadas = { geral: true, config: true };
   }
+
+  // Botão "Novo atendimento" só para quem pode lançar; formulário começa fechado
+  abrirFormMapa(false);
 
   if (window.FinanceiroModule) window.FinanceiroModule.aplicarPerfil(dados.perfil);
   aplicarModalidade(dados.modalidade);
@@ -1558,8 +1569,18 @@ window.editarAtendimento = function (atendimentoId) {
   document.getElementById('cardFormMapa').classList.add('modo-edicao');
   atualizarPreviewMapa();
   renderizarMapa();
-  document.getElementById('cardFormMapa').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  abrirFormMapa(true);
 };
+
+// Atendimentos do Dia: a lista aparece primeiro; o formulário (completo, com todos os campos)
+// abre pelo botão "Novo atendimento" ou pelo "Editar" de um lançamento.
+function abrirFormMapa(abrir) {
+  const card = document.getElementById('cardFormMapa');
+  if (!card) return;
+  card.classList.toggle('fechado', !abrir);
+  document.getElementById('mapaBarraNovo')?.classList.toggle('hidden', abrir || card.classList.contains('hidden'));
+  if (abrir) setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+}
 
 function sairModoEdicaoMapa() {
   const form = document.getElementById('formMapa');

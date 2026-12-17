@@ -4236,3 +4236,9 @@ table.tabela-cards#tabelaDocumentos td > .item-actions {
 /* Geral (Anual): demonstrativo só abre pelo botão "Demonstrativo" do mês; ano sem movimento */
 #cardDemonstrativoMensal.fechado { display: none; }
 .bar-chart-vazio { padding: 28px 8px; text-align: center; color: var(--text-muted); }
+
+/* Saídas e Medicamentos: lista primeiro, formulário no botão (mesmo padrão do Mapa Diário) */
+#cardFormSaida.fechado,
+#cardFormMedicamento.fechado { display: none; }
+#cardFormSaida .card-header,
+#cardFormMedicamento .card-header { flex-wrap: wrap; gap: 8px; }

@@ -19,6 +19,15 @@
     }
 
     document.getElementById('btnCancelarEditMed')?.addEventListener('click', resetarForm);
+    document.getElementById('btnNovoMedicamento')?.addEventListener('click', () => {
+      resetarForm();
+      abrirForm(true);
+      setTimeout(() => document.getElementById('medNome')?.focus(), 250);
+    });
+    document.getElementById('btnFecharFormMed')?.addEventListener('click', () => {
+      if (document.getElementById('medEditId').value) resetarForm();
+      abrirForm(false);
+    });
     document.getElementById('buscaMedicamento')?.addEventListener('input', renderizarTabela);
     document.getElementById('filtroCatMedicamento')?.addEventListener('change', renderizarTabela);
   }
@@ -89,6 +98,15 @@
     }
   }
 
+  // Lista primeiro: o formulário (com todos os campos) abre pelo botão "Adicionar medicamento" ou por "Editar"
+  function abrirForm(abrir) {
+    const card = document.getElementById('cardFormMedicamento');
+    if (!card) return;
+    card.classList.toggle('fechado', !abrir);
+    document.getElementById('medBarraNovo')?.classList.toggle('hidden', abrir);
+    if (abrir) setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+  }
+
   function resetarForm() {
     document.getElementById('formMedicamento')?.reset();
     document.getElementById('medEditId').value = '';
@@ -120,7 +138,7 @@
       `<i data-lucide="edit-3"></i> Editando Medicamento — ${window.escapeHTML(m.nome)}`;
     document.getElementById('btnCancelarEditMed')?.classList.remove('hidden');
     if (typeof lucide !== 'undefined') lucide.createIcons();
-    document.getElementById('formMedicamento')?.scrollIntoView({ behavior: 'smooth' });
+    abrirForm(true);
   }
 
   async function excluir(id) {

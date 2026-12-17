@@ -4236,3 +4236,7 @@ table.tabela-cards#tabelaDocumentos td > .item-actions {
 .kpi-resultado-dia strong { font-size: 2rem; }
 .kpi-resultado-dia.negativo strong { color: var(--danger, #dc2626); }
 .kpi-resultado-dia.positivo strong { color: var(--turquoise-600); }
+
+/* Geral (Anual): demonstrativo só abre pelo botão "Demonstrativo" do mês; ano sem movimento */
+#cardDemonstrativoMensal.fechado { display: none; }
+.bar-chart-vazio { padding: 28px 8px; text-align: center; color: var(--text-muted); }

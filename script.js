@@ -2292,7 +2292,9 @@ window.abrirDemonstrativoDoMes = function (mesNumero) {
   if (seletorMes) {
     seletorMes.value = mesNumero;
     renderizarDemonstrativoMensal(document.getElementById('filtroAno')?.value || String(new Date().getFullYear()));
-    document.getElementById('cardDemonstrativoMensal')?.scrollIntoView({ behavior: 'smooth' });
+    const card = document.getElementById('cardDemonstrativoMensal');
+    card?.classList.remove('fechado');
+    card?.scrollIntoView({ behavior: 'smooth' });
   }
 };
 
@@ -2344,7 +2346,11 @@ function renderizarGeral() {
     resumoMensal.push({ mesNumero, mesNome: rotulosMeses[idx], liquido: liq, despesas: desp, resultado: liq - desp, dinheiro: din, pix, debito: deb, credito: cred });
   }
 
-  document.getElementById('graficoAnualBarras').innerHTML = resumoMensal
+  // Só os meses com movimento (receita ou despesa)
+  const mesesComMovimento = resumoMensal.filter((m) => m.liquido || m.despesas);
+  document.getElementById('graficoAnualBarras').innerHTML = mesesComMovimento.length === 0
+    ? `<p class="bar-chart-vazio">Nenhum movimento em ${anoSelecionado}.</p>`
+    : mesesComMovimento
     .map((m) => `
       <div class="bar-col" title="${m.mesNome}/${anoSelecionado} — Receita: ${window.fmtBRL(m.liquido)} | Despesa: ${window.fmtBRL(m.despesas)}">
         <div class="bar-pair">
@@ -2354,7 +2360,9 @@ function renderizarGeral() {
         <span class="bar-label">${m.mesNome}</span>
       </div>`).join('');
 
-  document.querySelector('#tabelaGeralMeses tbody').innerHTML = resumoMensal
+  document.querySelector('#tabelaGeralMeses tbody').innerHTML = mesesComMovimento.length === 0
+    ? `<tr><td colspan="9">Nenhum movimento em ${anoSelecionado}.</td></tr>`
+    : mesesComMovimento
     .map((m) => `
       <tr>
         <td><strong>${m.mesNome}/${anoSelecionado}</strong></td>
@@ -2428,6 +2436,7 @@ function renderizarDemonstrativoMensal(anoSelecionado) {
     seletorMes.value = String(new Date().getMonth() + 1).padStart(2, '0');
     seletorMes.addEventListener('change', () => renderizarDemonstrativoMensal(document.getElementById('filtroAno')?.value || String(new Date().getFullYear())));
     document.getElementById('btnImprimirDemo')?.addEventListener('click', () => window.print());
+    document.getElementById('btnFecharDemo')?.addEventListener('click', () => document.getElementById('cardDemonstrativoMensal')?.classList.add('fechado'));
   }
 
   const mes = seletorMes.value || '01';

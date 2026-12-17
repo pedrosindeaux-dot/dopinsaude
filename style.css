@@ -4160,3 +4160,16 @@ table.tabela-cards#tabelaDocumentos td > .item-actions {
   .config-subabas { display: flex; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
   .config-subabas .caixa-modo-btn { flex: none; white-space: nowrap; }
 }
+
+/* Menu agrupado: Caixa, Saídas, Pagamento Dentista e Geral ficam dentro de "Financeiro";
+   Banco de Medicamentos fica dentro de Configurações (para quem tem Configurações) */
+.tabs-nav .tab-btn.agrupada { display: none; }
+.subabas-financeiro { display: inline-flex; flex-wrap: wrap; margin-bottom: 18px; }
+.subabas-financeiro .caixa-modo-btn.hidden { display: none; }
+#tab-caixa > .subabas-financeiro { display: flex; width: max-content; max-width: 100%; }
+.date-picker-box.fora-de-uso { display: none; }
+@media (max-width: 760px) {
+  .subabas-financeiro,
+  #tab-caixa > .subabas-financeiro { display: flex; flex-wrap: nowrap; overflow-x: auto; width: auto; max-width: 100%; }
+  .subabas-financeiro .caixa-modo-btn { flex: none; white-space: nowrap; }
+}

@@ -711,6 +711,7 @@ async function iniciarSessaoInterno(dados, salvarNoStorage = false) {
 
   // Botão "Novo atendimento" só para quem pode lançar; formulário começa fechado
   abrirFormMapa(false);
+  sincronizarMenuAgrupado();
 
   if (window.FinanceiroModule) window.FinanceiroModule.aplicarPerfil(dados.perfil);
   aplicarModalidade(dados.modalidade);
@@ -776,6 +777,7 @@ function aplicarModalidade(modalidade) {
     const ativa = document.querySelector('.tab-btn.active');
     if (ativa && ['pagamentos', 'aprovacoes'].includes(ativa.dataset.tab)) ativarAba(abaInicial());
   }
+  sincronizarMenuAgrupado();
 }
 
 // Logo padrão do DôPin (data URL) para os documentos do Consultório sem logo própria
@@ -869,6 +871,7 @@ function configurarNavegacao() {
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = btn.dataset.tab;
+      if (!target) return; // botões de grupo (ex.: Financeiro) têm o próprio clique
       const isProtected = btn.dataset.protected === 'true';
       if (isProtected && !abasDesbloqueadas[target]) {
         abaPendenteSenha = target;
@@ -908,6 +911,10 @@ function comTransicao(fn) {
 // Cada card de Configurações tem data-cfg-sub; a seção mostra só os da subaba escolhida.
 // Subaba sem nenhum card disponível para o perfil/modalidade some da barra.
 let subabaConfig = 'clinica';
+const navDisponivel = (id) => {
+  const b = document.getElementById(id);
+  return !!b && !b.classList.contains('hidden');
+};
 function cardConfigDisponivel(card) {
   if (card.classList.contains('hidden')) return false;
   const consultorio = document.body.classList.contains('modo-consultorio');
@@ -918,12 +925,16 @@ function cardConfigDisponivel(card) {
 function aplicarSubabaConfig(sub) {
   const sec = document.getElementById('tab-config');
   if (!sec) return;
+  const consultorio = document.body.classList.contains('modo-consultorio');
   const disponiveis = new Set(
     [...sec.querySelectorAll('[data-cfg-sub]')].filter(cardConfigDisponivel).map((c) => c.dataset.cfgSub)
   );
-  const botoes = [...document.querySelectorAll('#cfgSubabas [data-cfg-aba]')];
+  // Na clínica o Banco de Medicamentos tem tela própria, aberta pela subaba "Medicamentos"
+  if (!consultorio && navDisponivel('navTabMedicamentos')) disponiveis.add('medicamentos');
+  const botoes = [...document.querySelectorAll('.config-subabas [data-cfg-aba]')];
   botoes.forEach((b) => b.classList.toggle('hidden', !disponiveis.has(b.dataset.cfgAba)));
   if (sub) subabaConfig = sub;
+  if (!consultorio && subabaConfig === 'medicamentos') subabaConfig = 'clinica';
   if (!disponiveis.has(subabaConfig)) subabaConfig = botoes.map((b) => b.dataset.cfgAba).find((k) => disponiveis.has(k)) || 'clinica';
   sec.dataset.cfgAba = subabaConfig;
   botoes.forEach((b) => {
@@ -937,17 +948,100 @@ window.abrirSubabaConfig = function (sub) {
   if (!document.getElementById('tab-config')?.classList.contains('active')) document.getElementById('navTabConfig')?.click();
 };
 document.addEventListener('click', (e) => {
-  const b = e.target.closest?.('#cfgSubabas [data-cfg-aba]');
+  const b = e.target.closest?.('.config-subabas [data-cfg-aba]');
   if (!b) return;
-  aplicarSubabaConfig(b.dataset.cfgAba);
+  if (b.dataset.cfgAba === 'medicamentos' && !document.body.classList.contains('modo-consultorio')) {
+    document.getElementById('navTabMedicamentos')?.click();
+    return;
+  }
+  window.abrirSubabaConfig(b.dataset.cfgAba);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
+
+// ---------- Menu agrupado: Financeiro reúne Caixa, Saídas, Pagamento Dentista e Geral ----------
+// Os botões originais continuam existindo (escondidos com .agrupada) e são eles que abrem cada tela,
+// então permissões, senha da aba Geral e renderização seguem exatamente o mesmo caminho.
+const ABAS_FINANCEIRO = [
+  ['caixa', 'navTabCaixa', 'Diário de Caixa'],
+  ['saidas', 'navTabSaidas', 'Saídas'],
+  ['pagamentos', 'navTabPagamentos', 'Pagamento Dentista'],
+  ['geral', 'navTabGeral', 'Geral (Anual)'],
+];
+const ABAS_COM_DATA = ['mapa', 'saidas', 'caixa', 'pagamentos', 'resumo'];
+let ultimaAbaFinanceiro = 'caixa';
+
+(function montarMenuAgrupado() {
+  ABAS_FINANCEIRO.forEach(([tab]) => {
+    const sec = document.getElementById(`tab-${tab}`);
+    if (!sec) return;
+    const barra = document.createElement('div');
+    barra.className = 'caixa-modo subabas-financeiro no-print';
+    barra.setAttribute('role', 'tablist');
+    barra.setAttribute('aria-label', 'Financeiro');
+    barra.innerHTML = ABAS_FINANCEIRO
+      .map(([k, , rotulo]) => `<button type="button" class="caixa-modo-btn" data-fin-aba="${k}">${rotulo}</button>`)
+      .join('');
+    sec.prepend(barra);
+  });
+  // Banco de Medicamentos (clínica) mostra a mesma barra de Configurações
+  const secMed = document.getElementById('tab-medicamentos');
+  const barraCfg = document.getElementById('cfgSubabas');
+  if (secMed && barraCfg) {
+    const copia = barraCfg.cloneNode(true);
+    copia.id = 'cfgSubabasMed';
+    copia.classList.add('hidden');
+    secMed.prepend(copia);
+  }
+})();
+
+document.addEventListener('click', (e) => {
+  const sub = e.target.closest?.('.subabas-financeiro [data-fin-aba]');
+  const grupo = e.target.closest?.('#navTabFinanceiro');
+  if (!sub && !grupo) return;
+  let alvo = sub ? sub.dataset.finAba : ultimaAbaFinanceiro;
+  const item = (k) => ABAS_FINANCEIRO.find(([x]) => x === k);
+  if (!item(alvo) || !navDisponivel(item(alvo)[1])) alvo = (ABAS_FINANCEIRO.find(([, id]) => navDisponivel(id)) || [])[0];
+  if (!alvo) return;
+  document.getElementById(item(alvo)[1])?.click();
+});
+
+function sincronizarMenuAgrupado() {
+  const ativa = document.querySelector('.tab-content.active')?.id?.replace('tab-', '') || '';
+  const fin = ABAS_FINANCEIRO.find(([k]) => k === ativa);
+  if (fin) ultimaAbaFinanceiro = fin[0];
+  const btnFin = document.getElementById('navTabFinanceiro');
+  if (btnFin) {
+    btnFin.classList.toggle('hidden', !ABAS_FINANCEIRO.some(([, id]) => navDisponivel(id)));
+    btnFin.classList.toggle('active', !!fin);
+  }
+  document.querySelectorAll('.subabas-financeiro [data-fin-aba]').forEach((b) => {
+    const [, id] = ABAS_FINANCEIRO.find(([k]) => k === b.dataset.finAba);
+    b.classList.toggle('hidden', !navDisponivel(id));
+    b.classList.toggle('active', b.dataset.finAba === ativa);
+    b.setAttribute('aria-selected', b.dataset.finAba === ativa ? 'true' : 'false');
+  });
+  // Medicamentos fica dentro de Configurações para quem tem Configurações; sem ela, mantém botão próprio
+  const cfgOk = navDisponivel('navTabConfig');
+  document.getElementById('navTabMedicamentos')?.classList.toggle('agrupada', cfgOk);
+  document.getElementById('cfgSubabasMed')?.classList.toggle('hidden', !cfgOk);
+  if (ativa === 'medicamentos' && cfgOk) {
+    aplicarSubabaConfig();
+    document.getElementById('navTabConfig')?.classList.add('active');
+    document.querySelectorAll('#cfgSubabasMed [data-cfg-aba]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.cfgAba === 'medicamentos');
+      b.setAttribute('aria-selected', b.dataset.cfgAba === 'medicamentos' ? 'true' : 'false');
+    });
+  }
+  // A data do topo só aparece nas telas que usam a data
+  document.querySelector('.date-picker-box')?.classList.toggle('fora-de-uso', !ABAS_COM_DATA.includes(ativa));
+}
 
 function ativarAba(tabName) {
   document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName && !b.dataset.visao));
   document.querySelectorAll('.tab-content').forEach((s) => s.classList.toggle('active', s.id === `tab-${tabName}`));
   renderizarTudo();
   if (tabName === 'config') aplicarSubabaConfig();
+  sincronizarMenuAgrupado();
   if (tabName === 'pacientes') window.ConsultorioModule?.marcarNav();
   if (tabName === 'resumo' && window.ConsultorioModule) window.ConsultorioModule.aoAtivarResumo();
   if (tabName === 'agenda' && window.AgendaModule) window.AgendaModule.aoAtivar();

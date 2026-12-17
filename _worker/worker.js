@@ -3265,14 +3265,18 @@ export default {
       const idCliProc = idDoCliente(b);
       const jaProc = await registroJaGravado(env, 'procedimentos_paciente', idCliProc, cid);
       if (jaProc) return responderJson(request, { status: 'ok', id: jaProc.id, ja_registrado: true });
-      if (!b?.descricao) return responderJson(request, { erro: 'Descrição do procedimento é obrigatória.' }, 400);
+      if (!String(b?.descricao || '').trim()) return responderJson(request, { erro: 'Descrição do procedimento é obrigatória.' }, 400);
+      // Dente: vazio (procedimento sem dente) ou número FDI válido, permanente (11–48) ou decíduo (51–85)
+      if (b.dente_fdi && !/^([1-4][1-8]|[5-8][1-5])$/.test(String(b.dente_fdi))) {
+        return responderJson(request, { erro: 'Número de dente inválido.' }, 400);
+      }
       if (!(await pacienteDaClinica(env, pacId, cid))) return responderJson(request, { erro: 'Paciente não encontrado.' }, 404);
       const statusVal = ['Pendente', 'Em andamento', 'Realizado'].includes(b.status) ? b.status : 'Pendente';
       const id = idCliProc || crypto.randomUUID();
       await env.DB.prepare(
         `INSERT INTO procedimentos_paciente (id, clinica_id, paciente_id, dente_fdi, descricao, valor, status)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
-      ).bind(id, cid, pacId, b.dente_fdi || null, b.descricao.trim(), Number(b.valor || 0), statusVal).run();
+      ).bind(id, cid, pacId, b.dente_fdi ? String(b.dente_fdi) : null, String(b.descricao).trim(), Number(b.valor || 0), statusVal).run();
       return responderJson(request, { status: 'ok', id }, 201);
     }
 
@@ -3282,6 +3286,14 @@ export default {
       const b = await request.json().catch(() => null);
       // Sem descrição o item não é um procedimento válido: o odontograma apaga (DELETE) em vez de salvar vazio
       if (!String(b?.descricao || '').trim()) return responderJson(request, { erro: 'Descrição do procedimento é obrigatória.' }, 400);
+      // Item já utilizado não muda por aqui (descrição/valor/status ficariam diferentes da utilização,
+      // da evolução e do faturamento): primeiro "Desfazer" a utilização
+      const procAtual = await env.DB.prepare(
+        'SELECT utilizado FROM procedimentos_paciente WHERE id = ? AND paciente_id = ? AND clinica_id = ?'
+      ).bind(procId, pacId, cid).first();
+      if (Number(procAtual?.utilizado) === 1) {
+        return responderJson(request, { erro: 'Este procedimento já foi utilizado. Desfaça a utilização antes de editar.' }, 409);
+      }
       const statusVal = ['Pendente', 'Em andamento', 'Realizado'].includes(b?.status) ? b.status : 'Pendente';
       // dente_fdi opcional: permite trocar entre o permanente e o decíduo da mesma posição (ex.: 15 <-> 55)
       const denteNovo = /^([1-4][1-8]|[5-8][1-5])$/.test(String(b?.dente_fdi ?? '')) ? String(b.dente_fdi) : null;

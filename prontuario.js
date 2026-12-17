@@ -1,12 +1,5 @@
 // ==================== MÓDULO DE PACIENTES, ANAMNESE, ODONTOGRAMA, ORÇAMENTO E EVOLUÇÃO ====================
 (function () {
-  const QUADRANTES_FDI = [
-    { titulo: 'Superior Direito (18–11 | decíduos 55–51)', dentes: ['18', '17', '16', '15', '14', '13', '12', '11'] },
-    { titulo: 'Superior Esquerdo (21–28 | decíduos 61–65)', dentes: ['21', '22', '23', '24', '25', '26', '27', '28'] },
-    { titulo: 'Inferior Direito (48–41 | decíduos 85–81)', dentes: ['48', '47', '46', '45', '44', '43', '42', '41'] },
-    { titulo: 'Inferior Esquerdo (31–38 | decíduos 71–75)', dentes: ['31', '32', '33', '34', '35', '36', '37', '38'] }
-  ];
-
   // Dentição decídua (FDI quadrantes 5–8): divide a linha com o permanente da mesma posição (15 / 55).
   // Os molares 16–18, 26–28, 36–38 e 46–48 não têm decíduo correspondente.
   function deciduoDe(num) {
@@ -1040,6 +1033,9 @@
   }
 
   async function abrirProntuarioInterno(pacienteId) {
+    // Outro paciente (ex.: aberto pela Agenda): termina de gravar o odontograma do anterior antes da troca,
+    // senão o que estava esperando o tempo de digitação iria para o paciente novo
+    if (pacienteAtualId && pacienteAtualId !== pacienteId) await salvarTodosOsDentes();
     pacienteAtualId = pacienteId;
     const pac = getPacienteAtual();
     if (!pac) return;
@@ -1454,11 +1450,6 @@
     });
   }
 
-  // Compatibilidade com chamadas antigas (botão "Salvar" da linha)
-  function salvarDente(pos) {
-    return salvarDenteAgora(pos);
-  }
-
   // Ouvintes únicos no container das linhas (o conteúdo é redesenhado)
   function ligarAutosaveOdontograma() {
     const quad = document.getElementById('odontoQuadrantes');
@@ -1506,8 +1497,8 @@
             <span class="linha-sem-dente__desc"><strong>${window.escapeHTML(p.descricao)}</strong> · ${window.fmtBRL(p.valor)}</span>
             <span class="status-tag ${usado ? 'realizado' : classeStatus(p.status)}">${usado ? `✓ Utilizado${p.data_utilizacao ? ` em ${fmtDataBR(p.data_utilizacao)}` : ''}` : window.escapeHTML(p.status)}</span>
             <span class="item-actions">
-              <button type="button" class="btn-edit-sm" onclick="ProntuarioModule.salvarProcedimentoAdicional('${id}')">Editar</button>
-              <button type="button" class="btn-danger-sm" title="Excluir procedimento" onclick="ProntuarioModule.excluirProcedimento('${id}')">×</button>
+              ${usado ? '' : `<button type="button" class="btn-edit-sm" onclick="ProntuarioModule.salvarProcedimentoAdicional('${id}')">Editar</button>`}
+              ${usado && !podeDesfazerUtilizacao(p) ? '' : `<button type="button" class="btn-danger-sm" title="Excluir procedimento" onclick="ProntuarioModule.excluirProcedimento('${id}')">×</button>`}
             </span>
           </div>`;
       })
@@ -2120,7 +2111,6 @@
     excluirPaciente,
     focarDente,
     escolherDente,
-    salvarDente,
     limparDente,
     salvarProcedimentoAdicional,
     verDenteNoOdontograma,

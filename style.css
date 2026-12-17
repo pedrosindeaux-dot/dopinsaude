@@ -2829,10 +2829,7 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
 
 .agenda-titulo {
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-weight: 800;
-  font-size: 2rem;
-  letter-spacing: 0.5px;
-  color: var(--petrol-900);
+  color: var(--petrol-800);
 }
 
 .agenda-dia-nav {
@@ -3184,9 +3181,8 @@ th.sort-desc .th-sort::after { content: '▼'; opacity: 1; color: var(--cyan-400
 }
 
 @media (max-width: 600px) {
-  .agenda-titulo { font-size: 1.5rem; }
   .agenda-topo { gap: 10px; }
-  .agenda-topo .btn-agenda { flex: 1; justify-content: center; }
+  .agenda-topo #btnNovoAgendamento { flex: 1; justify-content: center; }
   .agenda-dia-nav { margin-left: 0; width: 100%; justify-content: space-between; }
   .agenda-dia-nav strong { flex: 1; text-align: center; font-size: 0.85rem; }
   /* ordem no celular: calendário → profissionais → GRADE → legenda */

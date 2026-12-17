@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261217e" />
+  <link rel="stylesheet" href="style.css?v=20261217f" />
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -223,10 +223,19 @@
 
       <!-- ==================== ABA 1: MAPA DIÁRIO ==================== -->
       <section id="tab-mapa" class="tab-content active">
-        <div class="card" id="cardFormMapa">
+        <div class="mapa-barra no-print" id="mapaBarraNovo">
+          <button type="button" class="btn btn-primary" id="btnNovoAtendimentoMapa">
+            <i data-lucide="plus-circle"></i> <span>Novo atendimento</span>
+          </button>
+        </div>
+
+        <div class="card fechado" id="cardFormMapa">
           <div class="card-header">
             <h2 data-txt-consultorio="Novo Atendimento">Novo Atendimento / Venda</h2>
             <span class="hint" data-txt-consultorio="Selecione um paciente cadastrado (ou lance com cadastro provisório). A taxa da maquineta é descontada automaticamente do valor recebido.">Selecione um paciente cadastrado. Ortodontia (ORTO) é isenta de desconto de maquineta na comissão de execução.</span>
+            <button type="button" id="btnFecharFormMapa" class="btn btn-outline btn-sm mapa-fechar-form no-print">
+              <i data-lucide="x"></i> Fechar
+            </button>
           </div>
 
           <!-- Modo edição de um lançamento existente -->
@@ -2494,7 +2503,7 @@
   <script src="master-excluir.js?v=20261201c"></script>
   <script src="master-importar.js?v=20261203a"></script>
   <script src="consultorio.js?v=20261204a"></script>
-  <script src="script.js?v=20261217e"></script>
+  <script src="script.js?v=20261217f"></script>
   <script src="responsive.js?v=20261201c"></script>
 </body>
 </html>

@@ -334,3 +334,84 @@ test('procedimento: dente inválido é recusado e item utilizado não é editado
   assert.equal((await chamar('POST', `/pacientes/p1/procedimentos/${json.id}/desfazer-utilizacao`, {})).status, 200);
   assert.equal((await chamar('PUT', `/pacientes/p1/procedimentos/${json.id}`, { descricao: 'Outra', valor: 1 })).status, 200);
 });
+
+test('dentista desativado continua com nome disponível (usuarios_inativos), fora da lista de ativos', async () => {
+  const { chamar, db } = await novoAmbiente();
+  db.exec("UPDATE usuarios SET ativo = 0 WHERE id = 'pro2'");
+  const r = await chamar('GET', '/dados-iniciais');
+  assert.ok(!r.json.usuarios.some((u) => u.id === 'pro2'));
+  assert.deepEqual(r.json.usuarios_inativos.map((u) => [u.id, u.nome]), [['pro2', 'Dr. Bruno']]);
+});
+
+test('editar atendimento mantém a taxa e os percentuais do dia do lançamento', async () => {
+  const { chamar, db } = await novoAmbiente();
+  const base = { data: hojeBrasilia(), pacienteId: 'p1', procedimento: 'Restauração', espNome: 'CLINICO', formaId: 'debito',
+    dentistaVendaId: 'pro1', dentistaExecId: 'pro2', valorPago: 1000, valorExecBruto: 1000, valorLab: 100 };
+  const { json } = await chamar('POST', '/atendimentos', base);
+  // Configurações mudam depois do lançamento
+  db.exec("UPDATE taxas_pagamento SET taxa = 10 WHERE codigo = 'debito'; UPDATE especialidades SET percentual = 50 WHERE nome = 'CLINICO'; UPDATE clinicas SET percentual_venda = 20 WHERE id = 'c1'");
+  assert.equal((await chamar('PUT', `/atendimentos/${json.id}`, { ...base, procedimento: 'Restauração corrigida' })).status, 200);
+  const a = db.prepare('SELECT * FROM atendimentos WHERE id = ?').get(json.id);
+  assert.equal(a.valor_final, 980);
+  assert.equal(a.comissao_venda, 49);
+  assert.equal(a.comissao_exec, 220);
+  // Trocar a forma de pagamento usa a taxa atual da nova forma
+  db.exec("UPDATE taxas_pagamento SET taxa = 1 WHERE codigo = 'pix'");
+  await chamar('PUT', `/atendimentos/${json.id}`, { ...base, formaId: 'pix' });
+  assert.equal(db.prepare('SELECT valor_final v FROM atendimentos WHERE id = ?').get(json.id).v, 990);
+});
+
+test('Recepção pede exclusão de saída; Administração aprova', async () => {
+  const { chamar, db } = await novoAmbiente();
+  db.exec(`INSERT INTO saidas (id, clinica_id, data, categoria, descricao_final, origem, valor) VALUES ('s1', 'c1', '${hojeBrasilia()}', 'OUTROS', 'Café', 'Gaveta', 10)`);
+  assert.equal((await chamar('DELETE', '/saidas/s1', {}, 'rec1')).status, 400);
+  assert.equal((await chamar('DELETE', '/saidas/s1', { motivo: 'Duplicada' }, 'rec1')).status, 202);
+  assert.equal((await chamar('DELETE', '/saidas/s1', { motivo: 'De novo' }, 'rec1')).status, 409);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM saidas WHERE id = 's1'").get().n, 1);
+  const ini = await chamar('GET', '/dados-iniciais', undefined, 'rec1');
+  assert.deepEqual(ini.json.exclusoes_saidas_pendentes, ['s1']);
+  const ap = await chamar('GET', '/aprovacoes');
+  assert.equal(ap.json.exclusoes.length, 1);
+  assert.equal(ap.json.exclusoes[0].tipo, 'exclusao_saida');
+  assert.equal((await chamar('POST', `/aprovacoes/exclusao/${ap.json.exclusoes[0].id}`, { decisao: 'aprovado' })).status, 200);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM saidas WHERE id = 's1'").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM logs_auditoria WHERE acao = 'EXCLUSAO_SAIDA_APROVADA'").get().n, 1);
+});
+
+test('pagamento do paciente: Recepção pede exclusão, Administração exclui com registro', async () => {
+  const { chamar, db } = await novoAmbiente();
+  const { json } = await chamar('POST', '/pacientes/p1/pagamentos', { valor: 100, forma_pagamento: 'Pix' }, 'rec1');
+  assert.equal((await chamar('DELETE', `/pacientes/p1/pagamentos/${json.id}`, { motivo: 'Lançado errado' }, 'rec1')).status, 202);
+  const lista = await chamar('GET', '/pacientes/p1/pagamentos', undefined, 'rec1');
+  assert.equal(lista.json.pagamentos[0].exclusao_pendente, 1);
+  const ap = await chamar('GET', '/aprovacoes');
+  const pedido = ap.json.exclusoes.find((e) => e.tipo === 'exclusao_pagamento_paciente');
+  assert.ok(pedido);
+  assert.equal((await chamar('POST', `/aprovacoes/exclusao/${pedido.id}`, { decisao: 'rejeitado' })).status, 200);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM pagamentos_pacientes').get().n, 1);
+  assert.equal((await chamar('DELETE', `/pacientes/p1/pagamentos/${json.id}`)).status, 200);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM pagamentos_pacientes').get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM logs_auditoria WHERE acao = 'PAGAMENTO_PACIENTE_EXCLUIDO'").get().n, 1);
+});
+
+test('saída: valor zero/negativo e data inválida são recusados; retroativa da Recepção vai para o histórico', async () => {
+  const { chamar, db } = await novoAmbiente();
+  const base = { data: hojeBrasilia(), categoria: 'OUTROS', descricaoFinal: 'Café', origem: 'Gaveta', valor: 10 };
+  assert.equal((await chamar('POST', '/saidas', { ...base, valor: 0 }, 'rec1')).status, 400);
+  assert.equal((await chamar('POST', '/saidas', { ...base, valor: -5 }, 'rec1')).status, 400);
+  assert.equal((await chamar('POST', '/saidas', { ...base, data: '2026-13-45' }, 'rec1')).status, 400);
+  assert.equal((await chamar('POST', '/saidas', { ...base, dentistaId: 'pro-de-outra' }, 'rec1')).status, 400);
+  const r = await chamar('POST', '/saidas', { ...base, data: '2020-01-02', justificativaRetroativa: 'Esqueci' }, 'rec1');
+  assert.equal(r.json.status_aprovacao, 'pendente');
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM logs_auditoria WHERE acao = 'SAIDA_RETROATIVA'").get().n, 1);
+});
+
+test('aprovações: lançamento já aprovado não pode ser rejeitado depois', async () => {
+  const { chamar, db } = await novoAmbiente();
+  const r = await chamar('POST', '/atendimentos', { data: '2020-01-02', pacienteId: 'p1', procedimento: 'x', espNome: 'CLINICO', formaId: 'pix', dentistaVendaId: 'AUSENTE', dentistaExecId: 'AUSENTE', valorPago: 50, justificativaRetroativa: 'Esqueci' }, 'rec1');
+  assert.equal((await chamar('POST', `/aprovacoes/atendimento/${r.json.id}`, { decisao: 'aprovado' })).status, 200);
+  assert.equal((await chamar('POST', `/aprovacoes/atendimento/${r.json.id}`, { decisao: 'rejeitado' })).status, 409);
+  assert.equal(db.prepare('SELECT status_aprovacao s FROM atendimentos WHERE id = ?').get(r.json.id).s, 'aprovado');
+  assert.equal((await chamar('POST', '/aprovacoes/paciente/p1', { decisao: 'aprovado' })).status, 409);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM pacientes WHERE id = 'p1'").get().n, 1);
+});

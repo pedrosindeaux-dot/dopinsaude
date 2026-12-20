@@ -279,7 +279,7 @@
     }
     if (RX.atendimentos.test(rota) || RX.saidas.test(rota)) {
       const retro = corpo?.data && corpo.data < hojeLocal() && String(corpo.justificativaRetroativa || '').trim();
-      resposta.status_aprovacao = retro && !ehConsultorio() ? 'pendente' : 'aprovado';
+      resposta.status_aprovacao = retro && !ehConsultorio() && window.sessaoAtual?.perfil !== 'Administração' ? 'pendente' : 'aprovado';
     }
     return resposta;
   }

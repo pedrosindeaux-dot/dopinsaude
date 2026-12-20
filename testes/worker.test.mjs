@@ -80,6 +80,18 @@ test('atendimento retroativo exige justificativa e fica pendente', async () => {
   assert.equal(r.json.status_aprovacao, 'pendente');
 });
 
+test('Administração lança atendimento e saída retroativos sem justificativa nem aprovação', async () => {
+  const { chamar, db } = await novoAmbiente();
+  const r = await chamar('POST', '/atendimentos', { data: '2020-01-02', pacienteId: 'p1', procedimento: 'x', espNome: 'CLINICO', formaId: 'pix', dentistaVendaId: 'AUSENTE', dentistaExecId: 'AUSENTE', valorPago: 50 }, 'adm1');
+  assert.equal(r.status, 201);
+  assert.equal(r.json.status_aprovacao, 'aprovado');
+  const s = await chamar('POST', '/saidas', { data: '2020-01-02', categoria: 'OUTROS', descricaoFinal: 'Café', origem: 'Gaveta', valor: 10 }, 'adm1');
+  assert.equal(s.status, 201);
+  assert.equal(s.json.status_aprovacao, 'aprovado');
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM atendimentos WHERE status_aprovacao = 'pendente'").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM saidas WHERE status_aprovacao = 'pendente'").get().n, 0);
+});
+
 test('registro criado sem internet não duplica ao ser reenviado', async () => {
   const { chamar, db } = await novoAmbiente();
   const id = crypto.randomUUID();

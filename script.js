@@ -1140,9 +1140,18 @@ function calcularValoresMapa() {
   const valorExecBruto = Number(document.getElementById('mValorExecBruto').value) || 0;
   const valorLab = Number(document.getElementById('mValorLab').value) || 0;
 
-  const espItem = window.db.config.especialidades.find((item) => item.nome === espNome) || { percentual: 0 };
-  const formaItem = window.db.config.taxas.find((item) => item.id === formaId) || { taxa: 0, nome: '' };
-  const percVenda = Number(window.db.config.percentualVenda ?? 5);
+  let espItem = window.db.config.especialidades.find((item) => item.nome === espNome) || { percentual: 0 };
+  let formaItem = window.db.config.taxas.find((item) => item.id === formaId) || { taxa: 0, nome: '' };
+  let percVenda = Number(window.db.config.percentualVenda ?? 5);
+  // Edição: mantém a taxa e os percentuais gravados no dia do lançamento (o servidor faz o mesmo);
+  // só usa os atuais se a forma de pagamento ou a especialidade for trocada
+  const editId = document.getElementById('mEditId')?.value;
+  const original = editId ? window.db.atendimentos.find((a) => a.id === editId) : null;
+  if (original) {
+    percVenda = original.percVenda;
+    if (original.formaId === formaId) formaItem = { ...formaItem, taxa: original.taxaAplicada };
+    if (original.espNome === espNome) espItem = { ...espItem, percentual: original.percEspecialidade };
+  }
 
   const dentVendaId = document.getElementById('mDentistaVenda')?.value || '';
   const dentExecId = document.getElementById('mDentistaExec')?.value || '';

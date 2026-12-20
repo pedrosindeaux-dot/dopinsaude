@@ -154,7 +154,10 @@ const erroCpfDuplicadoBanco = (e) => String(e?.message || '').includes('UNIQUE')
 // ==================== ATENDIMENTOS: CÁLCULO NO SERVIDOR ====================
 // Taxa da maquineta, % da especialidade e % de venda vêm do BANCO (não do navegador),
 // com a mesma fórmula do frontend (inclui a exceção da Ortodontia).
-async function calcularAtendimentoServidor(env, cid, b) {
+// `original` (edição): mantém a taxa da forma de pagamento e os percentuais gravados no dia do lançamento,
+// para que mudar as taxas/comissões em Configurações não altere atendimentos antigos ao editá-los.
+// Só usa os valores atuais quando a forma de pagamento ou a especialidade é trocada na edição.
+async function calcularAtendimentoServidor(env, cid, b, original = null) {
   if (!b?.pacienteId || !String(b?.procedimento || '').trim()) {
     return { erro: 'Informe o paciente (cadastrado ou provisório) e o procedimento.', status: 400 };
   }
@@ -187,11 +190,13 @@ async function calcularAtendimentoServidor(env, cid, b) {
     const n = Number(v);
     return Number.isFinite(n) && n >= 0 ? n : 0;
   };
-  const taxa = Number(forma.taxa || 0);
+  const mesmaForma = original && String(original.forma_pagamento_id) === String(forma.codigo);
+  const mesmaEsp = original && String(original.especialidade_nome) === String(esp.nome);
+  const taxa = mesmaForma ? Number(original.taxa_aplicada || 0) : Number(forma.taxa || 0);
   const fatorLiquido = 1 - taxa / 100;
   const valorPago = num(b.valorPago);
   const valorFinal = valorPago * fatorLiquido;
-  const percVenda = semComissao ? 0 : Number(clinica?.percentual_venda ?? 5);
+  const percVenda = semComissao ? 0 : original ? Number(original.perc_venda ?? 0) : Number(clinica?.percentual_venda ?? 5);
   const comissaoVenda = String(b.dentistaVendaId) === 'AUSENTE' ? 0 : valorFinal * (percVenda / 100);
 
   const espNorm = String(esp.nome || '').trim().toUpperCase();
@@ -199,7 +204,7 @@ async function calcularAtendimentoServidor(env, cid, b) {
   const valorExecBruto = num(b.valorExecBruto);
   const valorExecLiquido = isOrto ? valorExecBruto : valorExecBruto * fatorLiquido;
   const valorLab = num(b.valorLab);
-  const percEsp = semComissao ? 0 : Number(esp.percentual || 0);
+  const percEsp = semComissao ? 0 : mesmaEsp ? Number(original.perc_especialidade || 0) : Number(esp.percentual || 0);
   const baseExec = Math.max(0, valorExecLiquido - valorLab);
   const comissaoExec = String(b.dentistaExecId) === 'AUSENTE' ? 0 : baseExec * (percEsp / 100);
 
@@ -2175,7 +2180,7 @@ export default {
       }
 
       const b = await request.json().catch(() => null);
-      const calc = await calcularAtendimentoServidor(env, cid, b);
+      const calc = await calcularAtendimentoServidor(env, cid, b, atual);
       if (calc.erro) return responderJson(request, { erro: calc.erro }, calc.status);
 
       if (sessao.perfil === 'Administração') {
@@ -2372,7 +2377,7 @@ export default {
           ).bind(sessao.usuario_id, solic.id).run();
           return responderJson(request, { erro: 'O lançamento foi excluído; a solicitação foi encerrada.' }, 409);
         }
-        const calc = await calcularAtendimentoServidor(env, cid, JSON.parse(solic.dados_json || '{}'));
+        const calc = await calcularAtendimentoServidor(env, cid, JSON.parse(solic.dados_json || '{}'), atual);
         if (calc.erro) return responderJson(request, { erro: `Não foi possível aplicar: ${calc.erro}` }, calc.status);
         await aplicarEdicaoAtendimento(env, cid, solic.registro_id, calc.dados);
         await registrarLog(env, cid, sessao.usuario_id, 'EDICAO_ATENDIMENTO_APROVADA',

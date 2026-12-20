@@ -1358,6 +1358,11 @@ function configurarFormularios() {
       alert('Informe a justificativa para saída em data retroativa.');
       return;
     }
+    if (!(Number(document.getElementById('sValor').value) > 0)) {
+      alert('Informe um valor maior que zero para a saída.');
+      document.getElementById('sValor').focus();
+      return;
+    }
 
     const registroSaida = {
       data: dataAtiva,

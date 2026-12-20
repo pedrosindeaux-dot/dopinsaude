@@ -2306,6 +2306,16 @@ export default {
       const jaSd = await registroJaGravado(env, 'saidas', idCliSd, cid);
       if (jaSd) return responderJson(request, { status: 'ok', id: jaSd.id, status_aprovacao: jaSd.status_aprovacao || 'aprovado', ja_registrado: true });
       if (!b?.data || !b?.categoria) return responderJson(request, { erro: 'Dados obrigatórios ausentes.' }, 400);
+      if (!dataValida(b.data)) return responderJson(request, { erro: 'Informe uma data válida para a saída.' }, 400);
+      const valorSaida = arred2(b.valor);
+      if (!Number.isFinite(valorSaida) || valorSaida <= 0) {
+        return responderJson(request, { erro: 'Informe um valor maior que zero para a saída.' }, 400);
+      }
+      if (!String(b.origem || '').trim()) return responderJson(request, { erro: 'Informe a origem da saída.' }, 400);
+      if (b.dentistaId) {
+        const dentSd = await env.DB.prepare('SELECT id FROM usuarios WHERE id = ? AND clinica_id = ?').bind(String(b.dentistaId), cid).first();
+        if (!dentSd) return responderJson(request, { erro: 'Dentista selecionado é inválido.' }, 400);
+      }
 
       const hoje = dataHojeBrasilia();
       // Consultório: login único, sem aba de aprovações — saída de outro dia entra aprovada
@@ -2324,10 +2334,15 @@ export default {
           status_aprovacao, justificativa_retroativa, criado_por_usuario_id
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
-        id, cid, b.data, b.categoria, b.descricaoFinal,
-        b.dentistaId || null, b.origem, Number(b.valor || 0), b.obs || '',
+        id, cid, b.data, b.categoria, String(b.descricaoFinal || b.categoria),
+        b.dentistaId || null, String(b.origem).trim(), valorSaida, b.obs || '',
         statusAprovacao, isRetroativo ? String(b.justificativaRetroativa).trim() : null, sessao.usuario_id
       ).run();
+
+      if (isRetroativo) {
+        await registrarLog(env, cid, sessao.usuario_id, 'SAIDA_RETROATIVA',
+          `ID ${id} data ${b.data} valor ${valorSaida}: ${String(b.justificativaRetroativa).trim()}`);
+      }
 
       return responderJson(request, { status: 'ok', id, status_aprovacao: statusAprovacao }, 201);
     }

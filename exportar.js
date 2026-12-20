@@ -38,7 +38,7 @@
 
   const nomeUsuario = (id) => {
     if (!id || id === 'AUSENTE') return '';
-    const u = [...(window.db?.config?.dentistas || []), ...(window.db?.config?.recepcionistas || [])].find((x) => x.id === id);
+    const u = [...(window.db?.config?.dentistas || []), ...(window.db?.config?.recepcionistas || []), ...(window.db?.config?.usuariosInativos || [])].find((x) => x.id === id);
     return u ? u.nome : 'Removido';
   };
   const noPeriodo = (iso, inicio, fim) => iso && iso >= inicio && iso <= fim;

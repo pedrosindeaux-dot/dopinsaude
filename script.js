@@ -209,6 +209,8 @@ async function carregarDadosDaNuvem() {
         (u) => u.perfil === 'Profissional' || (modalidadeClinica === 'consultorio' && u.perfil === 'Administração')
       ),
       recepcionistas: (res.usuarios || []).filter((u) => u.perfil === 'Recepção'),
+      // Acessos desativados: não aparecem nas listas de escolha, só nos nomes do histórico e no repasse pendente
+      usuariosInativos: res.usuarios_inativos || [],
       especialidades: (res.especialidades || []).map((e) => ({
         id: e.id,
         nome: e.nome,
@@ -225,6 +227,7 @@ async function carregarDadosDaNuvem() {
 
     window.db.edicoesPendentes = new Set(res.edicoes_pendentes || []);
     window.db.exclusoesPendentes = new Set(res.exclusoes_pendentes || []);
+    window.db.exclusoesSaidasPendentes = new Set(res.exclusoes_saidas_pendentes || []);
 
     window.db.atendimentos = (res.atendimentos || []).map((a) => ({
       id: a.id,
@@ -1138,9 +1141,18 @@ function calcularValoresMapa() {
   const valorExecBruto = Number(document.getElementById('mValorExecBruto').value) || 0;
   const valorLab = Number(document.getElementById('mValorLab').value) || 0;
 
-  const espItem = window.db.config.especialidades.find((item) => item.nome === espNome) || { percentual: 0 };
-  const formaItem = window.db.config.taxas.find((item) => item.id === formaId) || { taxa: 0, nome: '' };
-  const percVenda = Number(window.db.config.percentualVenda ?? 5);
+  let espItem = window.db.config.especialidades.find((item) => item.nome === espNome) || { percentual: 0 };
+  let formaItem = window.db.config.taxas.find((item) => item.id === formaId) || { taxa: 0, nome: '' };
+  let percVenda = Number(window.db.config.percentualVenda ?? 5);
+  // Edição: mantém a taxa e os percentuais gravados no dia do lançamento (o servidor faz o mesmo);
+  // só usa os atuais se a forma de pagamento ou a especialidade for trocada
+  const editId = document.getElementById('mEditId')?.value;
+  const original = editId ? window.db.atendimentos.find((a) => a.id === editId) : null;
+  if (original) {
+    percVenda = original.percVenda;
+    if (original.formaId === formaId) formaItem = { ...formaItem, taxa: original.taxaAplicada };
+    if (original.espNome === espNome) espItem = { ...espItem, percentual: original.percEspecialidade };
+  }
 
   const dentVendaId = document.getElementById('mDentistaVenda')?.value || '';
   const dentExecId = document.getElementById('mDentistaExec')?.value || '';
@@ -1346,6 +1358,11 @@ function configurarFormularios() {
       alert('Informe a justificativa para saída em data retroativa.');
       return;
     }
+    if (!(Number(document.getElementById('sValor').value) > 0)) {
+      alert('Informe um valor maior que zero para a saída.');
+      document.getElementById('sValor').focus();
+      return;
+    }
 
     const registroSaida = {
       data: dataAtiva,
@@ -1527,9 +1544,19 @@ function renderizarTudo() {
   if (window.FinanceiroModule) window.FinanceiroModule.renderizarAlertasSalarios();
 }
 
+// Dentistas ativos + desativados que têm movimento nos lançamentos informados (relatórios do período)
+function dentistasParaRelatorio(atendimentos, saidas) {
+  const ids = new Set();
+  (atendimentos || []).forEach((a) => { ids.add(a.dentistaVendaId); ids.add(a.dentistaExecId); });
+  (saidas || []).forEach((sd) => ids.add(sd.dentistaId));
+  const inativos = (window.db.config.usuariosInativos || []).filter((u) => ids.has(u.id));
+  return [...window.db.config.dentistas, ...inativos];
+}
+
 function nomeDentista(dentistaId) {
   if (dentistaId === 'AUSENTE') return 'Ausente';
-  const encontrado = window.db.config.dentistas.find((item) => item.id === dentistaId);
+  const encontrado = window.db.config.dentistas.find((item) => item.id === dentistaId)
+    || (window.db.config.usuariosInativos || []).find((item) => item.id === dentistaId);
   return encontrado ? encontrado.nome : 'Removido';
 }
 
@@ -1828,7 +1855,9 @@ function renderizarSaidas() {
         <td>${window.escapeHTML(saida.obs || '-')}</td>
         <td>${saida.vinculoTipo
           ? `<span class="status-tag andamento" title="${saida.vinculoTipo === 'salario' ? 'Para desfazer, use Estornar em Configurações › Funcionários CLT' : 'Para desfazer, zere o pagamento na aba Pagamento Dentista'}">Automático</span>`
-          : `<button type="button" class="btn-danger-sm" onclick="excluirSaida('${window.escapeHTML(saida.id)}')">Excluir</button>`}</td>
+          : window.db.exclusoesSaidasPendentes?.has(saida.id)
+            ? '<span class="status-tag andamento" title="A Administração ainda vai aprovar ou rejeitar">Exclusão pendente</span>'
+            : `<button type="button" class="btn-danger-sm" onclick="excluirSaida('${window.escapeHTML(saida.id)}')">Excluir</button>`}</td>
       </tr>`;
     })
     .join('');
@@ -1836,6 +1865,21 @@ function renderizarSaidas() {
 }
 
 window.excluirSaida = async function (saidaId) {
+  // Recepção: a exclusão precisa da aprovação da Administração (como a do atendimento)
+  if (window.sessaoAtual?.perfil === 'Recepção') {
+    const motivo = (prompt('A exclusão será enviada para aprovação da Administração.\n\nInforme o motivo:') || '').trim();
+    if (!motivo) return;
+    try {
+      await DopinAPI.excluirSaida(saidaId, motivo);
+      window.db.exclusoesSaidasPendentes = window.db.exclusoesSaidasPendentes || new Set();
+      window.db.exclusoesSaidasPendentes.add(saidaId);
+      renderizarTudo();
+      alert('Pedido de exclusão enviado. A saída continua lançada até a Administração aprovar.');
+    } catch (err) {
+      alert(`Erro ao pedir a exclusão: ${err.message}`);
+    }
+    return;
+  }
   if (!confirm('Deseja excluir esta saída?')) return;
   try {
     await DopinAPI.excluirSaida(saidaId);
@@ -1871,11 +1915,18 @@ function renderizarAprovacoes() {
       ? exclusoesPend.map((ex) => {
           let a = {};
           try { a = JSON.parse(ex.dados_anteriores_json || '{}'); } catch { /* ignora */ }
+          const esc = window.escapeHTML;
+          // Atendimento do Mapa, saída ou pagamento do paciente (aba Orçamento)
+          const col = ex.tipo === 'exclusao_saida'
+            ? { tipo: 'Saída', titulo: a.descricao, data: a.data, detalhe: a.categoria, sub: rotuloOrigemSaida(a.origem), valor: a.valor }
+            : ex.tipo === 'exclusao_pagamento_paciente'
+              ? { tipo: 'Pagamento do paciente', titulo: a.paciente_nome, data: a.data, detalhe: 'Pagamento do paciente', sub: a.forma_pagamento, valor: a.valor }
+              : { tipo: 'Atendimento', titulo: a.paciente_nome, data: ex.atendimento_data, detalhe: a.procedimento, sub: a.forma_pagamento_nome, valor: a.valor_pago };
           return `
           <tr>
-            <td><strong>${window.escapeHTML(a.paciente_nome || '-')}</strong><br><small class="hint">${window.escapeHTML(String(ex.atendimento_data || '').split('-').reverse().join('/'))}</small></td>
-            <td>${window.escapeHTML(a.procedimento || '-')}<br><small class="hint">${window.escapeHTML(a.forma_pagamento_nome || '')}</small></td>
-            <td><strong>${window.fmtBRL(a.valor_pago)}</strong></td>
+            <td><small class="hint">${esc(col.tipo)}</small><br><strong>${esc(col.titulo || '-')}</strong><br><small class="hint">${esc(fmtDataBR(col.data))}</small></td>
+            <td>${esc(col.detalhe || '-')}<br><small class="hint">${esc(col.sub || '')}</small></td>
+            <td><strong>${window.fmtBRL(col.valor)}</strong></td>
             <td>${window.escapeHTML(ex.solicitado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(fmtDataHoraLocal(ex.criado_em))}</small></td>
             <td>${window.escapeHTML(ex.motivo || '-')}</td>
             <td class="item-actions">
@@ -2162,16 +2213,24 @@ function renderizarPagamentosDentistas() {
     ? `Minha Produção & Repasse — ${window.sessaoAtual.usuario}`
     : 'Fechamento & Repasse aos Dentistas (Dia)';
 
+  const mov = montarMovimentoDentistas();
+  // Dentista desativado continua aparecendo enquanto houver valor a receber ou pagamento no dia
+  const inativosComValor = isProfissional ? [] : (window.db.config.usuariosInativos || [])
+    .filter((u) => mov[u.id])
+    .filter((u) => {
+      const r = calcularSaldoDentista(mov, u.id, dataSelecionada);
+      return r.totalReceber > 0 || r.pagoDia > 0;
+    })
+    .map((u) => ({ ...u, desativado: true }));
   const dentistasExibidos = isProfissional
     ? window.db.config.dentistas.filter((d) => d.id === window.sessaoAtual.dentistaId)
-    : window.db.config.dentistas;
+    : [...window.db.config.dentistas, ...inativosComValor];
 
   if (dentistasExibidos.length === 0) {
     container.innerHTML = '<p class="hint">Nenhum profissional cadastrado.</p>';
     return;
   }
 
-  const mov = montarMovimentoDentistas();
   const esc = window.escapeHTML;
   const brl = window.fmtBRL;
 
@@ -2219,7 +2278,7 @@ function renderizarPagamentosDentistas() {
           <span class="dent-avatar" aria-hidden="true">${esc(String(dent.nome || '?').replace(/^(dra?\.?\s+)/i, '').charAt(0).toUpperCase())}</span>
           <span class="dent-ident">
             <strong>${esc(dent.nome)}</strong>
-            <small class="hint">@${esc(dent.usuario)}</small>
+            <small class="hint">@${esc(dent.usuario)}${dent.desativado ? ' • acesso desativado' : ''}</small>
           </span>
           <span class="dent-resumo">
             <small>A receber</small>
@@ -2402,7 +2461,7 @@ function renderizarGeral() {
   // Saldo pendente no fim do ano (ou hoje, se o ano estiver em curso), já com o transporte entre dias
   const dataCorteSaldo = fimAno < hojeRef ? fimAno : hojeRef;
 
-  document.querySelector('#tabelaGeralDentistas tbody').innerHTML = window.db.config.dentistas
+  document.querySelector('#tabelaGeralDentistas tbody').innerHTML = dentistasParaRelatorio(atendimentosAno, saidasAno)
     .map((dent) => {
       const vendido = atendimentosAno.filter((a) => a.dentistaVendaId === dent.id).reduce((s, a) => s + (Number(a.valorFinal) || 0), 0);
       const comV = atendimentosAno.filter((a) => a.dentistaVendaId === dent.id).reduce((s, a) => s + (Number(a.comissaoVenda) || 0), 0);
@@ -2481,7 +2540,7 @@ function renderizarDemonstrativoMensal(anoSelecionado) {
   const linhasDesp = Object.entries(despCat).sort((a, b) => b[1] - a[1])
     .map(([c, v]) => `<tr><td>${window.escapeHTML(c)}</td><td><strong>${window.fmtBRL(v)}</strong></td></tr>`).join('') || '<tr><td colspan="2">Nenhuma despesa lançada neste mês.</td></tr>';
 
-  const linhasDent = window.db.config.dentistas.map((d) => {
+  const linhasDent = dentistasParaRelatorio(aMes, sMes).map((d) => {
     const cv = aMes.filter((a) => a.dentistaVendaId === d.id).reduce((s, a) => s + (Number(a.comissaoVenda) || 0), 0);
     const ce = aMes.filter((a) => a.dentistaExecId === d.id).reduce((s, a) => s + (Number(a.comissaoExec) || 0), 0);
     const dc = sMes.filter((s) => s.dentistaId === d.id).reduce((s, x) => s + (Number(x.valor) || 0), 0);

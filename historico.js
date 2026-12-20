@@ -26,6 +26,14 @@
     RETROATIVO_APROVADO: ['financeiro', 'Lançamento retroativo aprovado'],
     RETROATIVO_REJEITADO: ['financeiro', 'Lançamento retroativo rejeitado'],
     SAIDA_EXCLUIDA: ['financeiro', 'Saída excluída'],
+    SAIDA_RETROATIVA: ['financeiro', 'Saída com data retroativa'],
+    SOLICITACAO_EXCLUSAO_SAIDA: ['financeiro', 'Pedido de exclusão de saída'],
+    EXCLUSAO_SAIDA_APROVADA: ['financeiro', 'Exclusão de saída aprovada'],
+    EXCLUSAO_SAIDA_REJEITADA: ['financeiro', 'Exclusão de saída rejeitada'],
+    PAGAMENTO_PACIENTE_EXCLUIDO: ['financeiro', 'Pagamento de paciente excluído'],
+    SOLICITACAO_EXCLUSAO_PAGAMENTO_PACIENTE: ['financeiro', 'Pedido de exclusão de pagamento de paciente'],
+    EXCLUSAO_PAGAMENTO_PACIENTE_APROVADA: ['financeiro', 'Exclusão de pagamento de paciente aprovada'],
+    EXCLUSAO_PAGAMENTO_PACIENTE_REJEITADA: ['financeiro', 'Exclusão de pagamento de paciente rejeitada'],
     PAGAMENTO_DENTISTA: ['financeiro', 'Pagamento de dentista'],
     GAVETA_MOVIMENTO: ['financeiro', 'Movimento da gaveta'],
     GAVETA_MOVIMENTO_EXCLUIDO: ['financeiro', 'Movimento da gaveta excluído'],
@@ -80,7 +88,7 @@
   function nomesNoLugarDosIds(texto) {
     const nomes = new Map();
     (window.db?.pacientes || []).forEach((p) => nomes.set(p.id, p.nome));
-    [...(window.db?.config?.dentistas || []), ...(window.db?.config?.recepcionistas || [])].forEach((u) => nomes.set(u.id, u.nome));
+    [...(window.db?.config?.dentistas || []), ...(window.db?.config?.recepcionistas || []), ...(window.db?.config?.usuariosInativos || [])].forEach((u) => nomes.set(u.id, u.nome));
     return String(texto).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (id) => nomes.get(id) || 'registro');
   }
 

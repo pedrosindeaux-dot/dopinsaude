@@ -148,7 +148,10 @@ const DopinAPI = {
     return this.request(`/atendimentos/${encodeURIComponent(id)}`, { method: 'PUT', body: payload });
   },
   criarSaida(payload) { return this.request('/saidas', { method: 'POST', body: payload }); },
-  excluirSaida(id) { return this.request(`/saidas/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+  // Admin: exclui | Recepção: cria pedido de exclusão (retorna { modo: 'pendente' })
+  excluirSaida(id, motivo) {
+    return this.request(`/saidas/${encodeURIComponent(id)}`, { method: 'DELETE', body: motivo ? { motivo } : null });
+  },
   listarAprovacoes() { return this.request('/aprovacoes'); },
   decidirAprovacao(tipo, id, decisao) {
     return this.request(`/aprovacoes/${encodeURIComponent(tipo)}/${encodeURIComponent(id)}`, {
@@ -262,9 +265,9 @@ const DopinAPI = {
   criarPagamentoPaciente(pacienteId, payload) {
     return this.request(`/pacientes/${encodeURIComponent(pacienteId)}/pagamentos`, { method: 'POST', body: payload });
   },
-  excluirPagamentoPaciente(pacienteId, pagId) {
+  excluirPagamentoPaciente(pacienteId, pagId, motivo) {
     return this.request(`/pacientes/${encodeURIComponent(pacienteId)}/pagamentos/${encodeURIComponent(pagId)}`, {
-      method: 'DELETE'
+      method: 'DELETE', body: motivo ? { motivo } : null
     });
   },
 

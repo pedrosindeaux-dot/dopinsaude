@@ -2106,7 +2106,9 @@ export default {
       }
 
       const hoje = dataHojeBrasilia();
-      const isRetroativo = String(b.data) < hoje;
+      // Administração pode tudo: lançamento de outro dia entra direto, sem justificativa nem aprovação
+      const ehAdministracao = sessao.perfil === 'Administração';
+      const isRetroativo = String(b.data) < hoje && !ehAdministracao;
       if (isRetroativo && !String(b.justificativaRetroativa || '').trim()) {
         return responderJson(request, { erro: 'Lançamentos com data retroativa exigem uma justificativa obrigatória.' }, 400);
       }
@@ -2251,7 +2253,8 @@ export default {
       const hoje = dataHojeBrasilia();
       // Consultório: login único, sem aba de aprovações — saída de outro dia entra aprovada
       const ehConsultorio = (await modalidadeDaClinica(env, cid)) === 'consultorio';
-      const isRetroativo = String(b.data) < hoje && !ehConsultorio;
+      // Administração pode tudo: saída de outro dia entra direto, sem justificativa nem aprovação
+      const isRetroativo = String(b.data) < hoje && !ehConsultorio && sessao.perfil !== 'Administração';
       if (isRetroativo && !String(b.justificativaRetroativa || '').trim()) {
         return responderJson(request, { erro: 'Saídas com data retroativa exigem justificativa obrigatória.' }, 400);
       }

@@ -65,6 +65,8 @@ window.hojeISO = () => {
 const getDataAtiva = () => document.getElementById('dataAtiva')?.value || window.hojeISO();
 
 function isDataRetroativa(dataStr) {
+  // Administração lança em qualquer data sem justificativa nem aprovação
+  if (window.sessaoAtual?.perfil === 'Administração') return false;
   const referencia = window.db.dataServidor || window.hojeISO();
   return Boolean(dataStr && dataStr < referencia);
 }

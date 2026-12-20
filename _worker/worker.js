@@ -250,6 +250,52 @@ async function aplicarEdicaoAtendimento(env, cid, id, dados) {
 const snapshotAtendimento = (row) =>
   Object.fromEntries(CAMPOS_EDITAVEIS_ATENDIMENTO.map((c) => [c, row?.[c] ?? null]));
 
+// Pedidos de exclusão feitos pela Recepção (aba Aprovações › Exclusões)
+const TIPOS_EXCLUSAO = ['exclusao_atendimento', 'exclusao_saida', 'exclusao_pagamento_paciente'];
+const TIPOS_EXCLUSAO_SQL = TIPOS_EXCLUSAO.map((t) => `'${t}'`).join(', ');
+
+async function pedirExclusao(env, cid, usuarioId, tipo, registroId, snapshot, motivo) {
+  if (!motivo) return { status: 400, corpo: { erro: 'Informe o motivo da exclusão para a Administração.' } };
+  const ja = await env.DB.prepare(
+    "SELECT id FROM solicitacoes_edicao WHERE clinica_id = ? AND tipo = ? AND registro_id = ? AND status = 'pendente'"
+  ).bind(cid, tipo, registroId).first();
+  if (ja) return { status: 409, corpo: { erro: 'A exclusão deste lançamento já aguarda aprovação da Administração.' } };
+  const id = crypto.randomUUID();
+  await env.DB.prepare(
+    `INSERT INTO solicitacoes_edicao (id, clinica_id, tipo, registro_id, dados_json, dados_anteriores_json, motivo, status, solicitado_por_usuario_id)
+     VALUES (?, ?, ?, ?, '{}', ?, ?, 'pendente', ?)`
+  ).bind(id, cid, tipo, registroId, JSON.stringify(snapshot), motivo.slice(0, 500), usuarioId).run();
+  const acao = tipo === 'exclusao_saida' ? 'SOLICITACAO_EXCLUSAO_SAIDA' : 'SOLICITACAO_EXCLUSAO_PAGAMENTO_PACIENTE';
+  await registrarLog(env, cid, usuarioId, acao, JSON.stringify({ id: registroId, ...snapshot, motivo }));
+  return { status: 202, corpo: { status: 'ok', modo: 'pendente', solicitacao_id: id } };
+}
+
+// Encerra pedidos pendentes de um registro que deixou de existir
+const encerrarPedidosDoRegistro = (env, cid, usuarioId, registroId) => env.DB.prepare(
+  `UPDATE solicitacoes_edicao SET status = 'encerrado', decidido_por_usuario_id = ?, decidido_em = datetime('now')
+   WHERE clinica_id = ? AND registro_id = ? AND status = 'pendente'`
+).bind(usuarioId, cid, registroId);
+
+async function excluirSaidaRegistrada(env, cid, usuarioId, sd, acao, extra = {}) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM saidas WHERE id = ? AND clinica_id = ?').bind(sd.id, cid),
+    encerrarPedidosDoRegistro(env, cid, usuarioId, sd.id)
+  ]);
+  await registrarLog(env, cid, usuarioId, acao, JSON.stringify({
+    id: sd.id, data: sd.data, categoria: sd.categoria, descricao: sd.descricao_final, valor: sd.valor, ...extra
+  }));
+}
+
+async function excluirPagamentoPacienteRegistrado(env, cid, usuarioId, pg, acao, extra = {}) {
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM pagamentos_pacientes WHERE id = ? AND clinica_id = ?').bind(pg.id, cid),
+    encerrarPedidosDoRegistro(env, cid, usuarioId, pg.id)
+  ]);
+  await registrarLog(env, cid, usuarioId, acao, JSON.stringify({
+    id: pg.id, paciente_id: pg.paciente_id, data: pg.data_pagamento, forma: pg.forma_pagamento, valor: pg.valor, ...extra
+  }));
+}
+
 // Exclui o lançamento, encerra pedidos pendentes ligados a ele e grava o registro de auditoria
 async function excluirAtendimentoRegistrado(env, cid, usuarioId, atend, acao, extra = {}) {
   await env.DB.batch([
@@ -2081,7 +2127,7 @@ export default {
       const { results: edicoesPend } = isProf
         ? { results: [] }
         : await env.DB.prepare(
-            "SELECT registro_id, tipo FROM solicitacoes_edicao WHERE clinica_id = ? AND tipo IN ('atendimento', 'exclusao_atendimento') AND status = 'pendente'"
+            "SELECT registro_id, tipo FROM solicitacoes_edicao WHERE clinica_id = ? AND tipo IN ('atendimento', 'exclusao_atendimento', 'exclusao_saida') AND status = 'pendente'"
           ).bind(cid).all();
 
       return responderJson(request, {
@@ -2089,6 +2135,7 @@ export default {
         data_servidor: dataHojeBrasilia(),
         edicoes_pendentes: (edicoesPend || []).filter((e) => e.tipo === 'atendimento').map((e) => e.registro_id),
         exclusoes_pendentes: (edicoesPend || []).filter((e) => e.tipo === 'exclusao_atendimento').map((e) => e.registro_id),
+        exclusoes_saidas_pendentes: (edicoesPend || []).filter((e) => e.tipo === 'exclusao_saida').map((e) => e.registro_id),
         clinica,
         usuarios,
         usuarios_inativos: usuariosInativos || [],
@@ -2291,7 +2338,7 @@ export default {
         return responderJson(request, { erro: 'Sem permissão para excluir.' }, 403);
       }
       // Saídas lançadas automaticamente só mudam pela origem (evita repasse/salário "pago" sem saída)
-      const saidaAlvo = await env.DB.prepare('SELECT id, data, categoria, descricao_final, valor, vinculo_tipo FROM saidas WHERE id = ? AND clinica_id = ?')
+      const saidaAlvo = await env.DB.prepare('SELECT id, data, categoria, descricao_final, origem, valor, vinculo_tipo FROM saidas WHERE id = ? AND clinica_id = ?')
         .bind(matchDelSaida[1], cid).first();
       if (saidaAlvo?.vinculo_tipo) {
         const onde = saidaAlvo.vinculo_tipo === 'salario'
@@ -2300,11 +2347,17 @@ export default {
         return responderJson(request, { erro: `Esta saída foi lançada automaticamente. Para desfazer, altere ${onde}.` }, 409);
       }
       if (!saidaAlvo) return responderJson(request, { status: 'ok' });
-      await env.DB.prepare('DELETE FROM saidas WHERE id = ? AND clinica_id = ?')
-        .bind(matchDelSaida[1], cid).run();
-      await registrarLog(env, cid, sessao.usuario_id, 'SAIDA_EXCLUIDA',
-        JSON.stringify({ id: saidaAlvo.id, data: saidaAlvo.data, categoria: saidaAlvo.categoria, descricao: saidaAlvo.descricao_final, valor: saidaAlvo.valor }));
-      return responderJson(request, { status: 'ok' });
+      // Recepção: a exclusão vira um pedido que a Administração aprova ou rejeita (como no atendimento)
+      if (sessao.perfil === 'Recepção') {
+        const motivoSd = String((await request.json().catch(() => null))?.motivo || '').trim();
+        const r = await pedirExclusao(env, cid, sessao.usuario_id, 'exclusao_saida', saidaAlvo.id, {
+          data: saidaAlvo.data, descricao: saidaAlvo.descricao_final, categoria: saidaAlvo.categoria,
+          origem: saidaAlvo.origem, valor: saidaAlvo.valor
+        }, motivoSd);
+        return responderJson(request, r.corpo, r.status);
+      }
+      await excluirSaidaRegistrada(env, cid, sessao.usuario_id, saidaAlvo, 'SAIDA_EXCLUIDA');
+      return responderJson(request, { status: 'ok', modo: 'excluido' });
     }
 
     // 6B. APROVAÇÃO DE LANÇAMENTOS RETROATIVOS (SOMENTE ADMINISTRAÇÃO)
@@ -2340,12 +2393,12 @@ export default {
       ).bind(cid).all();
 
       const { results: exclusoesPendentes } = await env.DB.prepare(
-        `SELECT s.id, s.registro_id, s.dados_anteriores_json, s.motivo, s.criado_em,
+        `SELECT s.id, s.tipo, s.registro_id, s.dados_anteriores_json, s.motivo, s.criado_em,
                 u.nome AS solicitado_por_nome, a.data AS atendimento_data
          FROM solicitacoes_edicao s
          LEFT JOIN usuarios u ON u.id = s.solicitado_por_usuario_id
-         LEFT JOIN atendimentos a ON a.id = s.registro_id AND a.clinica_id = s.clinica_id
-         WHERE s.clinica_id = ? AND s.tipo = 'exclusao_atendimento' AND s.status = 'pendente' ORDER BY s.criado_em DESC`
+         LEFT JOIN atendimentos a ON s.tipo = 'exclusao_atendimento' AND a.id = s.registro_id AND a.clinica_id = s.clinica_id
+         WHERE s.clinica_id = ? AND s.tipo IN (${TIPOS_EXCLUSAO_SQL}) AND s.status = 'pendente' ORDER BY s.criado_em DESC`
       ).bind(cid).all();
 
       return responderJson(request, {
@@ -2400,17 +2453,25 @@ export default {
       const decisao = b?.decisao === 'aprovado' ? 'aprovado' : b?.decisao === 'rejeitado' ? 'rejeitado' : null;
       if (!decisao) return responderJson(request, { erro: 'Informe decisao: aprovado ou rejeitado.' }, 400);
       const solic = await env.DB.prepare(
-        "SELECT * FROM solicitacoes_edicao WHERE id = ? AND clinica_id = ? AND tipo = 'exclusao_atendimento' AND status = 'pendente'"
+        `SELECT * FROM solicitacoes_edicao WHERE id = ? AND clinica_id = ? AND tipo IN (${TIPOS_EXCLUSAO_SQL}) AND status = 'pendente'`
       ).bind(matchAprovExc[1], cid).first();
       if (!solic) return responderJson(request, { erro: 'Solicitação não encontrada ou já decidida.' }, 404);
+      const extraExc = { solicitacao: solic.id, motivo: solic.motivo, solicitado_por: solic.solicitado_por_usuario_id };
       if (decisao === 'aprovado') {
-        const atend = await env.DB.prepare('SELECT * FROM atendimentos WHERE id = ? AND clinica_id = ?').bind(solic.registro_id, cid).first();
-        if (atend) {
-          await excluirAtendimentoRegistrado(env, cid, sessao.usuario_id, atend, 'EXCLUSAO_ATENDIMENTO_APROVADA',
-            { solicitacao: solic.id, motivo: solic.motivo, solicitado_por: solic.solicitado_por_usuario_id });
+        if (solic.tipo === 'exclusao_saida') {
+          const sd = await env.DB.prepare('SELECT * FROM saidas WHERE id = ? AND clinica_id = ?').bind(solic.registro_id, cid).first();
+          if (sd) await excluirSaidaRegistrada(env, cid, sessao.usuario_id, sd, 'EXCLUSAO_SAIDA_APROVADA', extraExc);
+        } else if (solic.tipo === 'exclusao_pagamento_paciente') {
+          const pg = await env.DB.prepare('SELECT * FROM pagamentos_pacientes WHERE id = ? AND clinica_id = ?').bind(solic.registro_id, cid).first();
+          if (pg) await excluirPagamentoPacienteRegistrado(env, cid, sessao.usuario_id, pg, 'EXCLUSAO_PAGAMENTO_PACIENTE_APROVADA', extraExc);
+        } else {
+          const atend = await env.DB.prepare('SELECT * FROM atendimentos WHERE id = ? AND clinica_id = ?').bind(solic.registro_id, cid).first();
+          if (atend) await excluirAtendimentoRegistrado(env, cid, sessao.usuario_id, atend, 'EXCLUSAO_ATENDIMENTO_APROVADA', extraExc);
         }
       } else {
-        await registrarLog(env, cid, sessao.usuario_id, 'EXCLUSAO_ATENDIMENTO_REJEITADA', `Solicitação ${solic.id}`);
+        const acaoRej = { exclusao_saida: 'EXCLUSAO_SAIDA_REJEITADA', exclusao_pagamento_paciente: 'EXCLUSAO_PAGAMENTO_PACIENTE_REJEITADA' }[solic.tipo]
+          || 'EXCLUSAO_ATENDIMENTO_REJEITADA';
+        await registrarLog(env, cid, sessao.usuario_id, acaoRej, `Solicitação ${solic.id}`);
       }
       await env.DB.prepare(
         "UPDATE solicitacoes_edicao SET status = ?, decidido_por_usuario_id = ?, decidido_em = datetime('now') WHERE id = ?"
@@ -3467,7 +3528,9 @@ export default {
     const matchPagPac = path.match(/^\/pacientes\/([^/]+)\/pagamentos$/);
     if (matchPagPac && request.method === 'GET') {
       const { results } = await env.DB.prepare(
-        'SELECT * FROM pagamentos_pacientes WHERE clinica_id = ? AND paciente_id = ? ORDER BY data_pagamento DESC, criado_em DESC'
+        `SELECT pg.*, EXISTS (SELECT 1 FROM solicitacoes_edicao s WHERE s.clinica_id = pg.clinica_id
+             AND s.tipo = 'exclusao_pagamento_paciente' AND s.registro_id = pg.id AND s.status = 'pendente') AS exclusao_pendente
+         FROM pagamentos_pacientes pg WHERE pg.clinica_id = ? AND pg.paciente_id = ? ORDER BY pg.data_pagamento DESC, pg.criado_em DESC`
       ).bind(cid, matchPagPac[1]).all();
       return responderJson(request, { status: 'ok', pagamentos: results });
     }
@@ -3496,10 +3559,23 @@ export default {
     const matchDelPagPac = path.match(/^\/pacientes\/([^/]+)\/pagamentos\/([^/]+)$/);
     if (matchDelPagPac && request.method === 'DELETE') {
       if (sessao.perfil === 'Profissional') return responderJson(request, { erro: 'Sem permissão.' }, 403);
-      await env.DB.prepare(
-        'DELETE FROM pagamentos_pacientes WHERE id = ? AND paciente_id = ? AND clinica_id = ?'
-      ).bind(matchDelPagPac[2], matchDelPagPac[1], cid).run();
-      return responderJson(request, { status: 'ok' });
+      const pagAlvo = await env.DB.prepare(
+        `SELECT pg.*, p.nome AS paciente_nome FROM pagamentos_pacientes pg
+         LEFT JOIN pacientes p ON p.id = pg.paciente_id AND p.clinica_id = pg.clinica_id
+         WHERE pg.id = ? AND pg.paciente_id = ? AND pg.clinica_id = ?`
+      ).bind(matchDelPagPac[2], matchDelPagPac[1], cid).first();
+      if (!pagAlvo) return responderJson(request, { status: 'ok' }); // já não existe (ex.: exclusão repetida)
+      // Recepção: a exclusão vira um pedido que a Administração aprova ou rejeita
+      if (sessao.perfil === 'Recepção') {
+        const motivoPg = String((await request.json().catch(() => null))?.motivo || '').trim();
+        const r = await pedirExclusao(env, cid, sessao.usuario_id, 'exclusao_pagamento_paciente', pagAlvo.id, {
+          data: pagAlvo.data_pagamento, paciente_id: pagAlvo.paciente_id, paciente_nome: pagAlvo.paciente_nome,
+          forma_pagamento: pagAlvo.forma_pagamento, valor: pagAlvo.valor, observacao: pagAlvo.observacao
+        }, motivoPg);
+        return responderJson(request, r.corpo, r.status);
+      }
+      await excluirPagamentoPacienteRegistrado(env, cid, sessao.usuario_id, pagAlvo, 'PAGAMENTO_PACIENTE_EXCLUIDO');
+      return responderJson(request, { status: 'ok', modo: 'excluido' });
     }
 
     // 12. EVOLUÇÃO CLÍNICA

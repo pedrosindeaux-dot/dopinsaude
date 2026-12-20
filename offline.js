@@ -186,7 +186,10 @@
     const sl = rota.match(RX.subLista);
     if (sl) return method === 'POST';
     const si = rota.match(RX.subItem);
-    if (si) return si[2] === 'pagamentos' ? method === 'DELETE' : (method === 'PUT' || method === 'DELETE');
+    // Excluir pagamento sem internet só para a Administração (a Recepção faz um pedido com motivo)
+    if (si) return si[2] === 'pagamentos'
+      ? method === 'DELETE' && window.sessaoAtual?.perfil === 'Administração'
+      : (method === 'PUT' || method === 'DELETE');
     if (RX.atendimentos.test(rota) || RX.saidas.test(rota)) return method === 'POST';
     return false;
   }

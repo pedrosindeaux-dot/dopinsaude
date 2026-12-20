@@ -1655,7 +1655,9 @@
           .map((pag) => {
             const acao = isProf
               ? ''
-              : `<td><button type="button" class="btn-danger-sm" onclick="ProntuarioModule.excluirPagamentoPaciente('${window.escapeHTML(pag.id)}')">Excluir</button></td>`;
+              : Number(pag.exclusao_pendente) === 1
+                ? '<td><span class="status-tag andamento" title="A Administração ainda vai aprovar ou rejeitar">Exclusão pendente</span></td>'
+                : `<td><button type="button" class="btn-danger-sm" onclick="ProntuarioModule.excluirPagamentoPaciente('${window.escapeHTML(pag.id)}')">Excluir</button></td>`;
             return `
               <tr>
                 <td>${fmtDataBR(pag.data_pagamento)}</td>
@@ -1807,10 +1809,17 @@
 
   async function excluirPagamentoPaciente(pagId) {
     if (!pacienteAtualId) return;
-    if (!confirm('Deseja excluir este pagamento do paciente?')) return;
+    // Recepção: a exclusão precisa da aprovação da Administração
+    const ehRecepcao = window.sessaoAtual?.perfil === 'Recepção';
+    let motivo = '';
+    if (ehRecepcao) {
+      motivo = (prompt('A exclusão será enviada para aprovação da Administração.\n\nInforme o motivo:') || '').trim();
+      if (!motivo) return;
+    } else if (!confirm('Deseja excluir este pagamento do paciente?')) return;
     try {
-      await DopinAPI.excluirPagamentoPaciente(pacienteAtualId, pagId);
+      await DopinAPI.excluirPagamentoPaciente(pacienteAtualId, pagId, motivo);
       await carregarDadosProntuario(pacienteAtualId);
+      if (ehRecepcao) alert('Pedido de exclusão enviado. O pagamento continua registrado até a Administração aprovar.');
     } catch (err) {
       alert(`Erro ao excluir pagamento: ${err.message}`);
     }

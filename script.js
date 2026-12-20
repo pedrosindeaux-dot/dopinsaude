@@ -227,6 +227,7 @@ async function carregarDadosDaNuvem() {
 
     window.db.edicoesPendentes = new Set(res.edicoes_pendentes || []);
     window.db.exclusoesPendentes = new Set(res.exclusoes_pendentes || []);
+    window.db.exclusoesSaidasPendentes = new Set(res.exclusoes_saidas_pendentes || []);
 
     window.db.atendimentos = (res.atendimentos || []).map((a) => ({
       id: a.id,
@@ -1849,7 +1850,9 @@ function renderizarSaidas() {
         <td>${window.escapeHTML(saida.obs || '-')}</td>
         <td>${saida.vinculoTipo
           ? `<span class="status-tag andamento" title="${saida.vinculoTipo === 'salario' ? 'Para desfazer, use Estornar em Configurações › Funcionários CLT' : 'Para desfazer, zere o pagamento na aba Pagamento Dentista'}">Automático</span>`
-          : `<button type="button" class="btn-danger-sm" onclick="excluirSaida('${window.escapeHTML(saida.id)}')">Excluir</button>`}</td>
+          : window.db.exclusoesSaidasPendentes?.has(saida.id)
+            ? '<span class="status-tag andamento" title="A Administração ainda vai aprovar ou rejeitar">Exclusão pendente</span>'
+            : `<button type="button" class="btn-danger-sm" onclick="excluirSaida('${window.escapeHTML(saida.id)}')">Excluir</button>`}</td>
       </tr>`;
     })
     .join('');
@@ -1857,6 +1860,21 @@ function renderizarSaidas() {
 }
 
 window.excluirSaida = async function (saidaId) {
+  // Recepção: a exclusão precisa da aprovação da Administração (como a do atendimento)
+  if (window.sessaoAtual?.perfil === 'Recepção') {
+    const motivo = (prompt('A exclusão será enviada para aprovação da Administração.\n\nInforme o motivo:') || '').trim();
+    if (!motivo) return;
+    try {
+      await DopinAPI.excluirSaida(saidaId, motivo);
+      window.db.exclusoesSaidasPendentes = window.db.exclusoesSaidasPendentes || new Set();
+      window.db.exclusoesSaidasPendentes.add(saidaId);
+      renderizarTudo();
+      alert('Pedido de exclusão enviado. A saída continua lançada até a Administração aprovar.');
+    } catch (err) {
+      alert(`Erro ao pedir a exclusão: ${err.message}`);
+    }
+    return;
+  }
   if (!confirm('Deseja excluir esta saída?')) return;
   try {
     await DopinAPI.excluirSaida(saidaId);
@@ -1892,11 +1910,18 @@ function renderizarAprovacoes() {
       ? exclusoesPend.map((ex) => {
           let a = {};
           try { a = JSON.parse(ex.dados_anteriores_json || '{}'); } catch { /* ignora */ }
+          const esc = window.escapeHTML;
+          // Atendimento do Mapa, saída ou pagamento do paciente (aba Orçamento)
+          const col = ex.tipo === 'exclusao_saida'
+            ? { tipo: 'Saída', titulo: a.descricao, data: a.data, detalhe: a.categoria, sub: rotuloOrigemSaida(a.origem), valor: a.valor }
+            : ex.tipo === 'exclusao_pagamento_paciente'
+              ? { tipo: 'Pagamento do paciente', titulo: a.paciente_nome, data: a.data, detalhe: 'Pagamento do paciente', sub: a.forma_pagamento, valor: a.valor }
+              : { tipo: 'Atendimento', titulo: a.paciente_nome, data: ex.atendimento_data, detalhe: a.procedimento, sub: a.forma_pagamento_nome, valor: a.valor_pago };
           return `
           <tr>
-            <td><strong>${window.escapeHTML(a.paciente_nome || '-')}</strong><br><small class="hint">${window.escapeHTML(String(ex.atendimento_data || '').split('-').reverse().join('/'))}</small></td>
-            <td>${window.escapeHTML(a.procedimento || '-')}<br><small class="hint">${window.escapeHTML(a.forma_pagamento_nome || '')}</small></td>
-            <td><strong>${window.fmtBRL(a.valor_pago)}</strong></td>
+            <td><small class="hint">${esc(col.tipo)}</small><br><strong>${esc(col.titulo || '-')}</strong><br><small class="hint">${esc(fmtDataBR(col.data))}</small></td>
+            <td>${esc(col.detalhe || '-')}<br><small class="hint">${esc(col.sub || '')}</small></td>
+            <td><strong>${window.fmtBRL(col.valor)}</strong></td>
             <td>${window.escapeHTML(ex.solicitado_por_nome || '-')}<br><small class="hint">${window.escapeHTML(fmtDataHoraLocal(ex.criado_em))}</small></td>
             <td>${window.escapeHTML(ex.motivo || '-')}</td>
             <td class="item-actions">

@@ -2025,6 +2025,10 @@ export default {
       const { results: usuarios } = await env.DB.prepare(
         'SELECT id, nome, usuario, perfil FROM usuarios WHERE clinica_id = ? AND ativo = 1 ORDER BY nome ASC'
       ).bind(cid).all();
+      // Acessos desativados: só para mostrar o nome nos lançamentos antigos e o saldo pendente do repasse
+      const { results: usuariosInativos } = await env.DB.prepare(
+        'SELECT id, nome, usuario, perfil FROM usuarios WHERE clinica_id = ? AND ativo = 0 ORDER BY nome ASC'
+      ).bind(cid).all();
       const { results: especialidades } = await env.DB.prepare(
         'SELECT id, nome, percentual FROM especialidades WHERE clinica_id = ? ORDER BY nome ASC'
       ).bind(cid).all();
@@ -2082,6 +2086,7 @@ export default {
         exclusoes_pendentes: (edicoesPend || []).filter((e) => e.tipo === 'exclusao_atendimento').map((e) => e.registro_id),
         clinica,
         usuarios,
+        usuarios_inativos: usuariosInativos || [],
         especialidades,
         taxas,
         categoriasSaida,

@@ -80,7 +80,7 @@
   function nomesNoLugarDosIds(texto) {
     const nomes = new Map();
     (window.db?.pacientes || []).forEach((p) => nomes.set(p.id, p.nome));
-    [...(window.db?.config?.dentistas || []), ...(window.db?.config?.recepcionistas || [])].forEach((u) => nomes.set(u.id, u.nome));
+    [...(window.db?.config?.dentistas || []), ...(window.db?.config?.recepcionistas || []), ...(window.db?.config?.usuariosInativos || [])].forEach((u) => nomes.set(u.id, u.nome));
     return String(texto).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (id) => nomes.get(id) || 'registro');
   }
 

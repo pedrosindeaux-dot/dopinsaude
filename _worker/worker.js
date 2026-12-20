@@ -2503,6 +2503,12 @@ export default {
       const b = await request.json().catch(() => null);
       const decisao = b?.decisao === 'aprovado' ? 'aprovado' : b?.decisao === 'rejeitado' ? 'rejeitado' : null;
       if (!decisao) return responderJson(request, { erro: 'Informe decisao: aprovado ou rejeitado.' }, 400);
+      const pacPend = await env.DB.prepare(
+        "SELECT id FROM pacientes WHERE id = ? AND clinica_id = ? AND status_exclusao = 'pendente'"
+      ).bind(pacId, cid).first();
+      if (!pacPend) {
+        return responderJson(request, { erro: 'Este pedido já foi decidido ou o paciente não existe mais. Atualize a tela.' }, 409);
+      }
 
       if (decisao === 'aprovado') {
         const { results: docs } = await env.DB.prepare(
@@ -2535,10 +2541,15 @@ export default {
       if (!decisao) return responderJson(request, { erro: 'Informe decisao: aprovado ou rejeitado.' }, 400);
 
       const tabela = tipo === 'atendimento' ? 'atendimentos' : 'saidas';
-      await env.DB.prepare(
+      // Só decide o que ainda está pendente: um lançamento já aprovado não pode ser "rejeitado" depois
+      // (ex.: duas pessoas da Administração com a tela aberta), senão sumiria do Mapa
+      const rAprov = await env.DB.prepare(
         `UPDATE ${tabela} SET status_aprovacao = ?, aprovado_por_usuario_id = ?, aprovado_em = datetime('now')
-         WHERE id = ? AND clinica_id = ?`
+         WHERE id = ? AND clinica_id = ? AND status_aprovacao = 'pendente'`
       ).bind(decisao, sessao.usuario_id, itemId, cid).run();
+      if (!rAprov?.meta?.changes) {
+        return responderJson(request, { erro: 'Este lançamento já foi decidido ou não existe mais. Atualize a tela.' }, 409);
+      }
 
       await registrarLog(env, cid, sessao.usuario_id, `RETROATIVO_${decisao.toUpperCase()}`, `${tipo} ${itemId}`);
       return responderJson(request, { status: 'ok', decisao });
